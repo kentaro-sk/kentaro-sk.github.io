@@ -40,6 +40,8 @@ jobs:
           mkdir _site
           cp index.html _site/
           cp -r css js images fonts pages _site/
+          # 検索エンジン向けファイル(robots.txt・sitemap.xml)とSearch Consoleの所有権確認ファイルも公開する
+          cp robots.txt sitemap.xml google*.html _site/
 
       - name: Pages用にアーティファクト化
         uses: actions/upload-pages-artifact@v3
