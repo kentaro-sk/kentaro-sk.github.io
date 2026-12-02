@@ -9,6 +9,10 @@ MITライセンスの許諾文は下に記載します。
 - 取り込んだファイルを更新するときは `npx cc-sdd@latest` ではなく、版を固定して内容を確認してから反映する。
 - プロジェクト直下の `CLAUDE.md` はインストーラで上書きしない（`ai-instructions/` から生成しているため）。
 
+## このリポジトリでの変更点（取り込み元からの差分）
+- 生成物（steering と specs）の置き場を、`.kiro/` の外の `docs/steering/` と `docs/specs/` に変更した。取り込んだスキル（`.claude/skills/kiro-*`）内の参照先を、`.kiro/steering` → `docs/steering`、`.kiro/specs` → `docs/specs` に置換している。テンプレートとルールは `.kiro/settings/` のまま。
+- 取り込み元を更新するときは、この置換をやり直す。
+
 ## ライセンス全文
 
 MIT License

@@ -1,6 +1,6 @@
 ---
 name: kiro-steering
-description: Maintain .kiro/steering/ as persistent project memory (bootstrap/sync). Use when initializing or updating steering documents.
+description: Maintain docs/steering/ as persistent project memory (bootstrap/sync). Use when initializing or updating steering documents.
 allowed-tools: Read, Write, Edit, Glob, Grep, Bash
 metadata:
   shared-rules: "steering-principles.md"
@@ -9,10 +9,10 @@ metadata:
 # kiro-steering Skill
 
 ## Role
-You are a specialized skill for maintaining `.kiro/steering/` as persistent project memory.
+You are a specialized skill for maintaining `docs/steering/` as persistent project memory.
 
 ## Core Mission
-**Role**: Maintain `.kiro/steering/` as persistent project memory.
+**Role**: Maintain `docs/steering/` as persistent project memory.
 
 **Mission**:
 - Bootstrap: Generate core steering from codebase (first-time)
@@ -22,7 +22,7 @@ You are a specialized skill for maintaining `.kiro/steering/` as persistent proj
 **Success Criteria**:
 - Steering captures patterns and principles, not exhaustive lists
 - Code drift detected and reported
-- All `.kiro/steering/*.md` treated equally (core + custom)
+- All `docs/steering/*.md` treated equally (core + custom)
 
 ## Execution Steps
 
@@ -31,12 +31,12 @@ You are a specialized skill for maintaining `.kiro/steering/` as persistent proj
 If steering context is already available from conversation, skip redundant file reads.
 
 - For Bootstrap mode: Read templates from `.kiro/settings/templates/steering/`
-- For Sync mode: Read all existing `.kiro/steering/*.md` files
+- For Sync mode: Read all existing `docs/steering/*.md` files
 - Read `rules/steering-principles.md` from this skill's directory for steering principles
 
 ## Scenario Detection
 
-Check `.kiro/steering/` status:
+Check `docs/steering/` status:
 
 **Bootstrap Mode**: Empty OR missing core files (product.md, tech.md, structure.md)
 **Sync Mode**: All core files exist
@@ -71,7 +71,7 @@ After all parallel research completes, synthesize patterns for steering files.
 
 ## Sync Flow
 
-1. Load all existing steering (`.kiro/steering/*.md`)
+1. Load all existing steering (`docs/steering/*.md`)
 2. Analyze codebase for changes (JIT)
 3. Detect drift:
    - **Steering → Code**: Missing elements → Warning
@@ -153,7 +153,7 @@ Steering Updated
 
 ## Notes
 
-- All `.kiro/steering/*.md` loaded as project memory
+- All `docs/steering/*.md` loaded as project memory
 - Templates and principles are external for customization
 - Focus on patterns, not catalogs
 - "Golden Rule": New code following patterns shouldn't require steering updates
