@@ -124,7 +124,7 @@
 
 ## Risks & Mitigations
 - 性能スコア0.8に届かない（現状0.5）— Phase 0で原因を切り分け、HOMEの中で直せないものはオーナーに要件の扱いを相談する
-- canvas を CSS で拡大するとぼやける — 拡大する層は最大倍率の大きさで配置し、始点で縮小しておく
+- canvas を CSS で拡大するとぼやける（解像度は transform をかける前の寸法で決まる） — 事前に大きく配置しておく方式は「静止＝変形なし」と矛盾するので取らない。canvas の層の depth を小さくして、実際の拡大を1.36倍までに抑える
 - iframe（日本地図）の一時停止が `file://` で効かない — GitHub Pages では同一オリジンで効く。効かないときの扱いはオーナー確認
 - スマホのアドレスバー開閉で舞台の高さが変わりカクつく — 舞台の高さは `100svh`（未対応は `100vh`）、`ScrollTrigger.config({ ignoreMobileResize: true })`（STORYと同じ値）
 - `fx()` が入力のたびに呼ばれ、HOMEの初期化が何度も走る — HOMEの `<main>` 要素の同一性と `isConnected` で一度だけにする
@@ -136,9 +136,9 @@
 | LCP / CLS / TBT（index.html） | — | — | 同上（Lighthouseはモバイル設定で1回分） |
 | HOMEの演出用ファイルの転送量（JS・画像） | — | — | 同上の `network-requests` |
 | pa11y の指摘件数（index.html） | — | — | `npm run check:a11y` |
-| HOMEをスクロール中のフレームレート（中央値・下位5%） | — | — | `visual-check.mjs` に `--fps` を足してから `npm run visual -- --page HOME --fps`（390は `--widths 390 --cpu-throttle 4`） |
+| HOMEをスクロール中のフレームレート（中央値・下位5%） | — | — | Phase 0 ではコードを変えない。Chrome の開発者ツールの Performance パネルで手で測る（390×844 は端末エミュレーションと CPU 4倍の絞り）。各2回 |
 | 性能の減点の内訳（LCPの要素、TBTの主な原因） | — | — | Lighthouse の診断。HOMEの中か外かを切り分ける |
-| HOME以外の全画面のスクリーンショット | — | — | `npm run visual -- --page <各画面> --out <前用フォルダ>` |
+| HOME以外の全画面のスクリーンショット | — | — | 既存の `npm run visual -- --page <各画面> --out <前用フォルダ>`（高さは既定の900px。刷新後も同じ条件で撮って比べる） |
 
 ## References
 - `docs/specs/visual-effects/design.md`・`requirements.md`、`docs/specs/spa-navigation/design.md`
