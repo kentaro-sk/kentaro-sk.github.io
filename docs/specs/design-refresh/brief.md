@@ -1,6 +1,6 @@
 # ブリーフ: design-refresh（サイトデザイン刷新）
 
-> **未承認ドラフト**（2026-12-03）。オーナーの依頼と調査結果の整理で、承認前。実装コードは仕様の承認まで書かない。
+> 2026-12-03時点: 要件はオーナー承認済み。設計・タスクは未承認ドラフト。実装コードは設計とタスクの承認まで書かない。範囲は今回HOMEのみ、色と書体は現行、確認幅は1440px・390px。
 
 ## オーナーの依頼
 デザイン系サイト6つ（MotionSites / CTA Gallery / Fontshare / Footer Design / MotionSites Studio / 60fps）と、AIデザインスキル10件（Hallmark / UI/UX Pro Max / Taste Skill / Scroll World / Jakub's Skills / Frontend Slides / Diagram Design / Archify / AI Website Cloner / Google Stitch Skills）を参考に、サイトのデザインを刷新できるか。「仕様から順に実施」。
