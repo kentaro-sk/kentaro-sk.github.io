@@ -135,7 +135,8 @@ docs/
   - `componentWillUnmount()` に `homeMotionTeardown()` を足す（`_homeGsapWait` と `_homeIdle` の解除、HomeCinema の unmount）
   - `<head>`（1〜117行）、HOME以外の `<main>`、ヘッダー、フッターは変えない
 - `css/site.css` — 末尾に「HOME刷新」ブロックを追記する。すべてのセレクタを `[data-screen-label="HOME"]` の内側に限定し、`@media (prefers-reduced-motion: reduce)` と `@media (max-width: 760px)` もこのブロックの中に置く。既存のルールは変えない。HOME専用の既存パッチ（`home-hero-pad`・`particle-field-box`・`home-intro-row`）は、組み替えで使わなくなったものだけを削除する。削除前に、他の画面で使われていないことを検索で確かめる。`dream-city-wrap` は GOAL でも使うため残す
-- `js/particle-field.js` — `still` 属性（`observedAttributes`）。振る舞いは StillAttribute のとおり（粒を目標位置に直接置いて1回描く。図形の生成後とリサイズのたびに描き直す）
+- `js/particle-field.js` — `still` 属性（`observedAttributes`）。振る舞いは StillAttribute のとおり（粒を目標位置に直接置いて1回描く。図形の生成後とリサイズのたびに描き直す）。あわせて `resize()` の寸法を `getBoundingClientRect()` から `offsetWidth` / `offsetHeight` に変える（祖先の transform の影響を受けないようにする。HomeCinema の「画素の上限」）
+- `js/journey-scene.js` — 変えない（含む層を depth 0 にして変形させないため）
 - `js/dream-city.js` — `still` 属性。振る舞いは StillAttribute のとおり（時間の自動再生・スクロール連動カメラ・CSSの無限アニメ `dcBreathe`・`dcDrift` を止める）。属性がない場合（GOAL / VISION）は今と同じ
 - `scripts/visual-check.mjs` — 次のオプションを足す（**tasks の承認後のタスクで行う。Phase 0 では変えない**）
   - `--hash <page>`: ナビをクリックせず、`index.html#<page>` を直接開く（ディープリンクの確認にも使う）
@@ -167,7 +168,8 @@ stateDiagram-v2
     Static --> [*]: HOMEを離れる
 ```
 - `Pending`・`Waiting`・`Loading`・`Static` のHOMEは、すべて同じ見た目（マークアップの既定が静止表示）。判定や読み込みの途中で動くことはない。
-- **静止へ移るときは必ず `unmount` し、再開するときは `mount` し直す**（`freeze` や `resume` は持たない）。`unmount` は層の変形を外して始点に戻すので、静止へ移っても本文の位置は変わらない（13.5）。再開（「動きを止める」をもう一度押す、または「動きを減らす」設定がオフになる）では、残る理由がなければ `Waiting` に戻る。このとき `load` は済んでいて `js/home-cinema.js` も読み込み済みなので、アイドル時間を1回待ってすぐに `mount` する。`low-fps`・`error` など同じ訪問中は消えない理由が残っていれば、再開しない。
+- **静止へ移るときは必ず `unmount` し、再開するときは `mount` し直す**（`freeze` や `resume` は持たない）。`unmount` は層の変形を外して始点に戻すので、静止へ移っても本文の位置は変わらない（13.5）。
+- **演出の途中で静止へ移るときの見え方（12.5・6.2）**: カメラが始点から離れた位置で変形を外すと、舞台の絵が一度に始点へ飛ぶ。これを「スクロール位置が少し変わっただけで場面が飛ぶ」動きにしないため、HOMEに残ったまま静止へ移るとき（止める操作・描画が遅い・動きを減らす設定・例外）は、`unmount(true)` で次の順に切り替える。(1) 舞台の層を不透明度0へ0.15秒で消す（舞台の背景は章の地の色なので、明るさの系統は変わらない。12.2） (2) 変形を外す (3) 不透明度1へ0.15秒で戻す。合計0.3秒以内の、不透明度だけの変化になる（6.2 の「0.3秒以内の明るさ・透明度の変化」に収まる）。動きを減らす設定がオンになった場合も、位置・大きさの変化は起きない。HOMEを離れるときの `unmount()` は、舞台ごとDOMから消えるため、この切替を挟まない。再開（「動きを止める」をもう一度押す、または「動きを減らす」設定がオフになる）では、残る理由がなければ `Waiting` に戻る。このとき `load` は済んでいて `js/home-cinema.js` も読み込み済みなので、アイドル時間を1回待ってすぐに `mount` する。`low-fps`・`error` など同じ訪問中は消えない理由が残っていれば、再開しない。
 - **演出の開始はページの読み込みが終わった後**にする。`document.readyState === 'complete'` でなければ `load` を待つ。その後、`requestIdleCallback`（`timeout: 1500`）があれば空き時間を待ち、なければ `setTimeout` で300ms待つ。それまで `data-home-motion="static"` のままにする（7.2・7.3）。
 - 静止の理由は `reduced-motion`・`save-data`・`unsupported`・`load-failed`・`user-stop`・`low-fps`・`error` の7つ。`power-saving` は、標準の検出方法がないため既定では使わない（提案。オーナー確認事項6）。`user-stop` と `low-fps` は `sessionStorage` に残し、同じタブを閉じるまで保つ（6.3・13.1）。`reduced-motion` は、その時点の設定から毎回求める。
 - `Static` から戻れるのは、残る理由がなくなったときだけ。`low-fps`・`save-data`・`unsupported`・`load-failed`・`error` は、同じ訪問の間は消えない。
@@ -310,7 +312,9 @@ sequenceDiagram
 ```
 main[data-screen-label="HOME"][data-home-motion="{{ homeMotionAttr }}"]   ← renderVals で結び付ける。既定 "static"
   section[data-cine-chapter="<章ID>"][data-cine-tone="light|dark"]    ← position:relative
-    div[data-cine-stage]          ← position:sticky; top:68px; height:var(--cine-stage-h); overflow:clip。舞台
+    div[data-cine-stage]          ← position:sticky; top:68px; height:var(--cine-stage-h);
+                                     overflow:hidden; overflow:clip（hidden を先に書き、clip 未対応のブラウザでも切り抜く）。
+                                     背景色は章の明るさの地の色（クリーム #FFFDF5 か 濃紺 #070B16）。舞台
       div[data-cine-cam]          ← position:absolute; inset:0; perspective:1200px; perspective-origin:50% 50%。
                                      自身は変形しない（transform を持たない）。カメラの「レンズ」
         div[data-cine-layer][data-depth="0〜1"]   ← cam の直下の子。変形を受けるのは層だけ。飾りの層は aria-hidden="true"
@@ -320,6 +324,20 @@ main[data-screen-label="HOME"][data-home-motion="{{ homeMotionAttr }}"]   ← re
   section[data-cine-rest="works|contact"]   ← 舞台なしの章（普通のブロック）
 ```
 - **変形と奥行きの置き場所（1つの方式に統一）**: `perspective` は `[data-cine-cam]` に置き、変形（`translate3d`・`scale`・`rotateY`）は、その**直下の子である層** `[data-cine-layer]` にだけ与える。`perspective` は直下の子の3D変形にしか効かないため、層を cam の直下に置くことが条件になる。層の中身は平面のまま扱い、入れ子の3D変形はしないので、`transform-style: preserve-3d` は使わない（舞台の `overflow:clip` で3Dが平らになる影響も受けない）。cam 自身と舞台は変形しない。`rotateZ`（傾き）と `rotateX` は使わないので、水平線は傾かない（12.4）。上限（12.3）は depth=1 の層の値で検査する（depth が小さい層の変化はそれより小さい）。
+- **層と、層の中の要素を書き分ける**: 層 `[data-cine-layer]` はすべて `position:absolute; inset:0`（舞台と同じ寸法）。canvas 演出は層の中に置く要素で、寸法は層とは別に決める（`particle-field` は層の中の約560×560pxの箱、`journey-scene` は層の中で舞台の幅の78% × 舞台の高さ、`dream-city` は層いっぱい）。canvas の実画素数は、この**要素（箱）の寸法**で決まる。
+- **層ごとの depth と変形の原点**（既定値。`data-depth` と CSS の `transform-origin` で与える）
+
+| 章 | 層 | depth | transform-origin |
+|---|---|---|---|
+| `prologue` | 放射グラデーション | 0.3 | 50% 50% |
+| `prologue` | `particle-field` の箱を含む層 | 0.6 | 50% 50% |
+| `intro` | `journey-scene` を含む層・左→右グラデーション | **0（変形しない）** | — |
+| `intro` | 丸写真の層 | 1 | 50% 50% |
+| `setback` | 挫折のイラストの層 | 1 | 50% 50% |
+| `vision` | 日本地図の iframe の層 | 1 | 50% 50% |
+| `city` | `dream-city` の層 | 1 | **100% 100%（右下）** |
+
+- `journey-scene` の層を depth 0 にするのは、`journey-scene.js` の `resize()` が `getBoundingClientRect()`（祖先の transform を含む寸法）で canvas の大きさを決めるため。変形しなければ、今のコードのままで寸法は正しい。`journey-scene.js` は変えない。
 - 本文 `[data-cine-steps]` は舞台の全面に重なるので、`pointer-events:none` にして舞台の操作（`dream-city` の時間帯ダイヤルなど）を妨げない。本文の中のリンクとボタン（活動カード、GET IN TOUCH、動きを止める）だけ `pointer-events:auto` にする。文字の選択は本文の上でできなくなるが、リンクとボタンの操作とキーボード操作には影響しない。
 - `--cine-stage-h: calc(100svh - 68px)`（未対応のブラウザは `100vh` で代用）。68px は、sticky のヘッダー66pxと進捗バー2pxの合計。
 - 本文 `[data-cine-steps]` は負のマージンで舞台の上に重なる。章の高さは本文の高さ（`min-height` 以上）になる。舞台が固定される区間（以下「章の行程」）は「章の高さ − 舞台の高さ」。
@@ -334,7 +352,9 @@ main[data-screen-label="HOME"][data-home-motion="{{ homeMotionAttr }}"]   ← re
 | `works`（舞台なし） | クリーム | — | 「これまでの活動」と3枚のカード（リンク） | — | — | なし（演出時だけ不透明度の出現演出） |
 | `setback` | クリームの濃淡 | 挫折のイラスト（既存、`alt` 付き） | 「自分を変えた、挫折。」と本文 | 200svh / 200svh | 約1.0 / 約1.1 | 回り込み: 向き 0→−20度、ズーム1→1.5 |
 | `vision` | クリーム | 日本地図の iframe（`pages/japan-glow.html`、変更なし） | 「地域創生」と一文 | 200svh / 200svh | 約1.0 / 約1.1 | 寄る: ズーム1→1.3、向き 0→10度 |
-| `city` | 濃紺 | `dream-city`（`still` のまま。提案） | なし | 300svh / 舞台なし | 約2.0 / — | 寄る: ズーム1→1.25、下へ移動 y 0→−6%。390pxでは現行と同じく3:2の通常ブロック（演出なし） |
+| `city` | 濃紺 | `dream-city`（`still` のまま。提案） | なし | 300svh / 舞台なし | 約2.0 / — | 寄る（ズームだけ）: ズーム1→1.25、原点は右下、移動と向きの変化はなし。390pxでは3:2の通常ブロック（演出なし。HomeCineStyles） |
+
+- `city` の右下の操作パネル（`dream-city` の `.dpanel`。`right:24px; bottom:24px`）が舞台の外に出ないことの計算: 層の原点を右下（100% 100%）にしてズームだけをかけると、右下の角は動かない。パネルの右端と下端の舞台の角からの距離は 24px × 1.25 = 30px になり、パネル自体の大きさ（幅約200px × 高さ約78px）は 1.25倍の約250px × 98px になる。どちらも舞台（1440×832）の内側に収まる。移動（x, y）と回り込み（yaw）を加えると角が動くため、`city` では使わない。
 | `contact`（舞台なし） | クリーム | — | 「CONTACT」と GET IN TOUCH | — | — | なし |
 
 - 章の行程が短すぎると、ScrollTrigger の開始と終了が一致して進み具合が0→1に飛ぶ。そのため、章の行程が **0.8画面未満の章は演出しない**（HomeCinema が実測して除外する）。表の `--cine-len` は、この条件を両方の幅で満たす値にしている。本文が長い章は、本文の高さが `--cine-len` を超えるので行程は長くなる。
@@ -359,7 +379,7 @@ main[data-screen-label="HOME"][data-home-motion="{{ homeMotionAttr }}"]   ← re
 **Implementation Notes**
 - Integration: 現行の `data-patch`（`home-hero-pad`・`particle-field-box`・`home-intro-row`）は、組み替え後も使うものだけを残す。
 - Validation: `--steps 12` で各章の途中の画面を撮り、文字が隠れていないこと、はみ出しがないことを見る。
-- Risks: canvas の解像度は transform をかける前のレイアウトの寸法で決まる。カメラで拡大すると canvas はぼやける。静止＝変形なしを守るため、事前に大きく配置して縮めておく方式は取らない。ぼやけを抑える方法は、`particle-field` の層の depth を小さく（0.6程度、実効の拡大は1.36倍まで）することに限る（HomeCinema の「画素の上限」）。
+- Risks: カメラで拡大すると canvas はぼやける。静止＝変形なしを守るため、事前に大きく配置して縮めておく方式は取らない。ぼやけを抑える方法は、`particle-field` を含む層の depth を0.6にする（実効の拡大は1.36倍まで）ことと、`journey-scene` を含む層を depth 0（変形しない）にすることに限る。canvas の寸法の決め方は HomeCinema の「画素の上限」。
 
 #### MotionToggle（動きを止める）
 
@@ -369,9 +389,9 @@ main[data-screen-label="HOME"][data-home-motion="{{ homeMotionAttr }}"]   ← re
 | Requirements | 2.2, 6.3, 6.4, 6.6 |
 
 - 置き場所: 第1章 `prologue` のリード文の直下。最初の画面に入ることは CineChapters の表のとおり。
-- 形: `<button type="button" aria-pressed="{{ homeMotionPressed }}">動きを止める</button>`。**ラベルは「動きを止める」で固定し、状態は `aria-pressed` だけで伝える**（押されている＝止まっている）。読み上げ名は「動きを止める」、状態は「押されています／押されていません」と読まれる。見た目では、押された状態のときに枠と文字を Action Blue にし、アイコン（`aria-hidden`）を一時停止から再生の形に替える。
+- 形: `<button type="button" aria-pressed="{{ homeMotionPressed }}">動きを止める</button>`。**ラベルは「動きを止める」で固定し、状態は `aria-pressed` だけで伝える**（押されている＝止まっている）。読み上げ名は「動きを止める」、状態は「押されています／押されていません」と読まれる。見た目では、押された状態のときに枠を Action Blue（#3B82C4）、文字を Action Blue Deep（#2A6BA6）にし、アイコン（`aria-hidden`）を一時停止から再生の形に替える。
 - 表示の条件: `<sc-if value="{{ homeMotionToggleVisible }}">`。静止の理由が「なし」か `user-stop` だけのときに表示する。それ以外の理由（動きを減らす設定・データ節約・未対応・読み込み失敗・描画が遅い・例外）で静止しているときは止めるものがないため、表示しない（提案。オーナー確認事項4）。
-- 見た目（`DESIGN.md` に `motion-toggle` として追記）: 高さ44px以上のタップ領域、1px hairline の枠、`{rounded.pill}`、Zen Kaku Gothic New 13px、Ink の文字。hover とフォーカスで Action Blue。静止時の影はなし。
+- 見た目（`DESIGN.md` に `motion-toggle` として追記）: 高さ44px以上のタップ領域、1px hairline の枠、`{rounded.pill}`、Zen Kaku Gothic New 13px、Ink の文字。hover と押された状態の文字は **Action Blue Deep（#2A6BA6）**（13pxの小さい文字のため。Action Blue は #FFFDF5 の上で約3.6:1で AA に届かない。DESIGN.md の Colors の規則どおり）。**Action Blue（#3B82C4）は枠とフォーカスリングだけ**に使う。静止時の影はなし。
 - 押すと `toggleHomeMotion` を呼ぶ。止めるときは `user-stop` を足して HomeCinema を unmount し、`state.homeMode` を static にする（`aria-pressed="true"`）。再開するときは `user-stop` を外し、残る理由がなければ状態図の `Waiting` から mount し直す（`aria-pressed="false"`）。`low-fps` など消えない理由が残っているときは、再開せずにボタンを隠す。
 - `renderVals` に足す値:
 
@@ -381,7 +401,7 @@ main[data-screen-label="HOME"][data-home-motion="{{ homeMotionAttr }}"]   ← re
 | `homeStillAttr` | `'' \| null` | `still` 属性の値。`''` で付き、`null` で外れる。既定案(a)では常に `''` |
 | `homeMotionToggleVisible` | boolean | ボタンを表示するか |
 | `homeMotionPressed` | `'true' \| 'false'` | `user-stop` のとき `'true'` |
-| `toggleHomeMotion` | `(e) => void` | 止める（`user-stop` を足して unmount）／再開する（`user-stop` を外し、残る理由がなければ mount し直す） |
+| `toggleHomeMotion` | `(e?: Event) => void` | 止める（`user-stop` を足して unmount）／再開する（`user-stop` を外し、残る理由がなければ mount し直す）。`e` があれば `preventDefault()` |
 
 - `data-home-motion` と `still` はどちらも `renderVals` の値で結び付け、React が描画するたびに同じ値になるようにする（要素が作り直されても食い違わない）。DOMを直接書き換えるのは、HomeCinema が層に与える `transform`・`will-change` と、`works` の `data-cine-in` だけ。
 
@@ -392,7 +412,7 @@ main[data-screen-label="HOME"][data-home-motion="{{ homeMotionAttr }}"]   ← re
 | Field | Detail |
 |-------|--------|
 | Intent | HOMEを静止にする理由を集めて反映し、理由がなければ読み込み後に HomeCinema を始める |
-| Requirements | 1.6, 1.7, 1.8, 2.2, 3.2, 3.3, 6.1, 6.3, 7.2, 13.1, 13.2, 13.3, 13.4, 14.2 |
+| Requirements | 1.6, 1.7, 1.8, 2.2, 3.2, 3.3, 6.1, 6.3, 7.2, 13.1, 13.2, 13.3, 13.4, 14.1, 14.2 |
 
 **Responsibilities & Constraints**
 - HOMEの `<main>` がDOMにないときは、自分が始めた待ち合わせと HomeCinema の片付けだけをする（他の画面には一切作用しない。3.2・14.1）。
@@ -432,7 +452,7 @@ interface HomeMotionGate {
   homeMotionReasons(): HomeStillReason[];     // 同期で取れる理由と保存済みの理由
   applyHomeStatic(reasons: HomeStillReason[]): void;  // state.homeMode を static に、HomeCinema を unmount
   startHomeCinema(root: HTMLElement): void;   // load後のアイドル→GSAP待ち→読み込み→mount
-  toggleHomeMotion(): void;                   // MotionToggle から呼ぶ
+  toggleHomeMotion(e?: Event): void;          // MotionToggle から呼ぶ。e があれば preventDefault
   homeMotionTeardown(): void;                 // HOMEを離れたとき・componentWillUnmount
 }
 ```
@@ -447,8 +467,9 @@ interface HomeMotionGate {
 
 **Implementation Notes**
 - Integration: `homeReveal()` の先頭で、表示中の画面がHOMEなら戻る。HOMEの出現演出は HomeCinema と HomeCineStyles が持つ。
-- Validation: `--reduced-motion` の撮影で、HOME内に transform が付いた要素がないこと、`still` が付いていることを確かめる。
-- Risks: `fx()` は入力のたびに呼ばれる。最初に `root === this._home.root && root.isConnected` を見て、すぐに戻る。
+- Validation: `--reduced-motion` の撮影で、HOME内の `[data-cine-layer]` に恒等でない transform（`none` 以外で、単位行列でもないもの）がないこと、`still` が付いていることを確かめる。
+- Risks: `fx()` は入力のたびに呼ばれる。`homeMotionSync()` の処理の順番は次のとおり。(1) `still` を `renderVals` で結び付けられなかった場合の代わりの同期（HOME内の `particle-field`・`dream-city` への `toggleAttribute`）を**最初に**行う（React が要素を作り直していても毎回そろう。値が同じなら属性は書き換えない） (2) `root === this._home.root && root.isConnected` なら、ここで戻る (3) 新しい `<main>` のときだけ判定と開始手順に進む。
+- `setState` は、値が変わるときだけ呼ぶ（`state.homeMode` の mode と理由の並びが同じなら呼ばない）。`fx()` は `componentDidUpdate` からも呼ばれるため、同じ値で `setState` すると更新が繰り返されるおそれがある。
 
 ### HOMEのカメラ演出
 
@@ -460,9 +481,9 @@ interface HomeMotionGate {
 | Requirements | 1.1, 1.2, 1.3, 1.7, 1.8, 3.3, 7.4, 7.5, 8.2, 12.3, 12.4, 12.5, 12.6, 13.1, 13.5 |
 
 **Responsibilities & Constraints**
-- 演出する章ごとに ScrollTrigger を1つ作る。`trigger` は章、`start: 'top 68px'`（舞台が固定され始める位置）、`end` は関数 `() => '+=' + (章の高さ − 舞台の実測の高さ)`（`invalidateOnRefresh: true`）、`scrub: 0.3`、`pin` は使わない。進み具合 p（0〜1）から姿勢を求め、`[data-cine-cam]` の直下の層に transform を与える。
+- 演出する章ごとに ScrollTrigger を1つ作る。`trigger` は章、`start: 'top 68px'`（舞台が固定され始める位置）、`end` は関数 `() => '+=' + (章の高さ − 舞台の実測の高さ)`（`invalidateOnRefresh: true`）、`scrub: 0.3`、`pin` は使わない。`scrub` が遅れて追う値は、章ごとの小さなオブジェクト `{ p: 0 }` を `p: 1` へ動かす `ease: 'none'` のトゥイーン（`gsap.to(proxy, { p: 1, ease: 'none', scrollTrigger: {…} })`）で作る。トゥイーンの `onUpdate` で `poseAt(spec, proxy.p)` を呼び、`[data-cine-cam]` の直下の層に transform を与える。イージングは `poseAt` の中の smoothstep だけにし、GSAP 側では付けない（二重にかけない）。
   - `end: 'bottom bottom'` を使わない理由: 舞台の高さは `100svh − 68px` で、舞台の下端は「小さいビューポート」の下端に合う。スマホでアドレスバーが隠れてビューポートが `100lvh` まで伸びると、`bottom bottom`（章の下端＝ビューポートの下端）は舞台の固定が外れるより（lvh − svh）だけ後になる。そのため、舞台がスクロールで流れ始めた後も進み具合が進んでしまう。終わりの位置は、舞台の実測の高さから求めて固定が外れる位置にそろえる。
-- **短い章の除外**: mount の時点と大きさが変わるたびに、各章の行程（章の高さ − `--cine-stage-h` の実測値）を測る。行程が0.8画面未満の章はトリガーを作らず（作っていれば kill して変形を外し）、静止のまま残す。これで開始と終了の一致による0→1の飛びを防ぎ、`viewportsPerChapter` が0に近い誤判定も起きない（12.5）。
+- **短い章の除外**: mount の時点と大きさが変わるたびに、各章の行程を `章.offsetHeight − 舞台.offsetHeight`（どちらも実測）で測り、`viewportsPerChapter = 行程 ÷ window.innerHeight` とする（`end` の式と同じ実測値を使う）。390px の `city` は舞台が sticky でなく章と同じ高さなので、行程は0になり、ここで自動的に除外される。行程が0.8画面未満の章はトリガーを作らず（作っていれば kill して変形を外し）、静止のまま残す。これで開始と終了の一致による0→1の飛びを防ぎ、`viewportsPerChapter` が0に近い誤判定も起きない（12.5）。
 - `scrub: 0.3` は「スクロールに0.3秒で追いつく」設定で、停止後0.5秒以内に止まる（1.3）。先回りはしない（12.6）。行き過ぎて戻るイージング（back・elastic）は使わない。
 - 姿勢は進み具合だけの関数で、時間では動かない（スクロールしていない間にカメラは動かない。1.3・12.6）。上へスクロールすると同じ関数で戻る（1.2）。
 - 動かすのは層の `transform` だけ（`works` の出現演出だけ `opacity`）。`will-change: transform` は、画面に入っている章の層にだけ付け、外れたら外す（7.5）。
@@ -475,9 +496,14 @@ interface HomeMotionGate {
 - 既定案(a)では、HOMEの canvas（`particle-field`・`journey-scene`）は静止画を1回描くだけで、毎フレームの描画はない。毎フレームの負荷は、変形した層の合成だけになる。
 - 1つの舞台で変形する層は3枚まで、層の面積の合計は舞台の面積の3倍まで。
 - canvas の解像度は、既存の上限（`particle-field` は devicePixelRatio 1.5、`journey-scene` は1.6）のまま変えない。
-- canvas の解像度は transform をかける前のレイアウトの寸法で決まる（拡大は合成時の引き伸ばしで、画素は増えない）。canvas は層と同じ寸法で描き、事前に大きく配置しておくことはしない（静止＝変形なしと矛盾させない）。
-- 実画素数（レイアウトの幅 × 高さ × devicePixelRatio の上限²）の上限: `particle-field` は層を 1440px で約560×560px（×1.5² ≈ 0.71M画素）、390px で約390×310px（×1.5² ≈ 0.27M画素）とし、1440px で100万画素、390px で50万画素を超えない。`journey-scene` は現行と同じ寸法（舞台の幅の78% × 舞台の高さ、×1.6²。1440×900では約1123×832×2.56 ≈ 2.4M画素）で、増やさない。
-- ぼやけは、層の depth で拡大を抑えて許容範囲に収める: `particle-field` の層は depth 0.6（`prologue` のズーム1.6でも実効1.36倍）、`journey-scene` は depth 0.5（`intro` のズーム1.15で実効1.075倍）。
+- canvas の寸法は、canvas を持つ**要素（箱）のレイアウトの寸法**で決め、祖先の transform の影響を受けないようにする。カメラの拡大は合成時の引き伸ばしで、画素は増えない。事前に大きく配置しておくことはしない（静止＝変形なしと矛盾させない）。
+  - 既存コードの事実: `particle-field.js` の `resize()`（91〜99行）と `journey-scene.js` の `resize()` は `getBoundingClientRect()` で寸法を取る。これは祖先の transform（カメラの拡大）を含んだ寸法になる。
+  - `particle-field`: `still` の改修と同じタスクで、`resize()` の寸法を `this.offsetWidth` / `this.offsetHeight`（transform を含まないレイアウトの寸法）に変える。変形していない要素では値は同じなので、今の見え方は変わらない（`particle-field` を使うのはHOMEだけ）。
+  - `journey-scene`: コードを変えず、含む層を depth 0（変形しない）にすることで、`getBoundingClientRect()` のままでも寸法が正しくなるようにする。
+- 実画素数（要素の幅 × 高さ × devicePixelRatio の上限²）の上限:
+  - `particle-field` の箱は 1440px で約560×560px（×1.5² ≈ 0.71M画素）、390px で約390×310px（×1.5² ≈ 0.27M画素）。1440px で100万画素、390px で50万画素を超えない。
+  - `journey-scene` の要素は現行と同じ寸法（舞台の幅の78% × 舞台の高さ、×1.6²。1440×900では約1123×832×2.56 ≈ 2.4M画素）で、増やさない。
+- ぼやけは depth で抑える: `particle-field` を含む層は depth 0.6（`prologue` のズーム1.6でも実効1.36倍）。`journey-scene` を含む層は depth 0 で拡大しない。
 
 **Dependencies**
 - Inbound: HomeMotionGate — mount / unmount（P0）
@@ -509,8 +535,9 @@ interface HomeCinema {
   mount(root: HTMLElement, opts: { onFallback: (reason: CinemaFallback) => void }): boolean;
   // 作ったトリガー・rAF・Observer・リスナーをすべて片付け、層の transform と will-change を外し、
   // 出現演出の途中の要素を不透明度1に戻す。冪等。文書の高さと本文の位置は変えない（13.5）。
-  // 静止へ移るとき・HOMEを離れるときの両方で使う。再開は mount をもう一度呼ぶ
-  unmount(): void;
+  // 静止へ移るとき・HOMEを離れるときの両方で使う。再開は mount をもう一度呼ぶ。
+  // crossfade=true（HOMEに残ったまま静止へ移るとき）は、層の不透明度を0.15秒で0→変形を外す→0.15秒で1に戻す
+  unmount(crossfade?: boolean): void;
 }
 
 // 内部の純関数（副作用を持たせない）
@@ -560,18 +587,18 @@ declare function validatePath(spec: ChapterSpec, viewportsPerChapter: number): P
 ### スタイル・検証・文書（概要のみ）
 
 - **HomeCineStyles**（`css/site.css` 末尾）:
-  - 重ね方: `--cine-stage-h`、舞台の `position:sticky; top:68px; height:var(--cine-stage-h); overflow:clip`（横はみ出しを防ぐ。8.1）、本文の `margin-top:calc(-1 * var(--cine-stage-h))` と `min-height:var(--cine-len)`、層の `inset:0`。
+  - 重ね方: `--cine-stage-h`、舞台の `position:sticky; top:68px; height:var(--cine-stage-h); overflow:hidden; overflow:clip`（`hidden` を先に書く。横はみ出しを防ぐ。8.1）、本文の `margin-top:calc(-1 * var(--cine-stage-h))` と `min-height:var(--cine-len)`、層の `inset:0` と `transform-origin`（CineChapters の表）。
   - 文字の下地（6.5）は既存トークンのアルファ違いだけで作る（15.2）。明るい章は `rgba(255,253,245,.86)` 以上、暗い章は `rgba(7,11,22,.82)` 以上。下の絵が白でも黒でも本文と補助文が4.5:1以上になることを `research.md` に計算で残し、`--steps 12` の撮影で目で確かめる。
-  - `:focus-visible` は、クリーム面で Action Blue、濃紺面で Gold の2pxリング（6.6）。
+  - `:focus-visible` は、クリーム面で Action Blue、濃紺面で Gold の2pxリング（6.6）。クリーム面の小さい文字（13〜15px）の色に Action Blue は使わず、Action Blue Deep を使う。
   - `@media (prefers-reduced-motion: reduce)` の中で、HOME内の `animation` と、位置が変わる `transition` を止める（6.1）。
-  - `@media (max-width: 760px)`: 舞台は `--cine-stage-h`（= `100svh − 68px`）のまま、sticky のまま。本文は1列にして文字の下地を全幅にし、`prologue` は `particle-field` を舞台の上側約40%の帯に、本文を舞台の上端から約45%の位置に置く（CineChapters の「最初の画面」の表と一致させる）。`city` は sticky にせず、3:2の通常ブロックにする（現行のスマホでの扱いと同じ）。HOMEの `dream-city` の写真の収め方は、GOAL向けの既存パッチに `[data-screen-label="HOME"]` で上書きしないことを確かめる（3:2のままなら既存パッチどおりで合う）。
+  - `@media (max-width: 760px)`: 舞台は `--cine-stage-h`（= `100svh − 68px`）のまま、sticky のまま。本文は1列にして文字の下地を全幅にし、`prologue` は `particle-field` を舞台の上側約40%の帯に、本文を舞台の上端から約45%の位置に置く（CineChapters の「最初の画面」の表と一致させる）。`city` は**HOME刷新ブロックの中で書き直す**（HOMEでは既存の `[data-patch="dream-city-wrap"]` を使わない。この data-patch は GOAL 用に残す）: `[data-screen-label="HOME"] [data-cine-chapter="city"] [data-cine-stage] { position:relative; top:auto; height:auto; aspect-ratio:3/2; }`、本文の `margin-top:0; min-height:0`。写真の収め方は、既存の `dream-city .dcam` / `.dcimg` のスマホ用の規則（全 `dream-city` に効く。高さ100%・contain）がそのまま3:2の窓に合うので、上書きしない。このとき舞台と章の高さが等しく行程は0なので、HomeCinema は `city` を除外する。
 - **VisualCheckOptions**（`scripts/visual-check.mjs`）: 既定の幅は1440・390のまま（8.4）。追加するオプションは File Structure Plan のとおり。結果は今と同じく、問題の一覧と終了コードで返す。
 - **AssetLedger**（`docs/asset-licenses.md`）: 列は「素材・用途・入手元・ライセンス名・無料であること・Web公開での利用可否・確認日・確認者・状態（採用／未確認で不採用）」。最初の行は GSAP 3.12.5（既存の再利用）で、ライセンス名と確認日は**要確認**（メインが一次情報で確かめて記入する）。新しい外部素材はない。未確認のもの（Fontshare など）は「未確認で不採用」として記録する（9.3・10.5）。
 - **DesignDocUpdate**（`DESIGN.md`）で追記・修正する箇所:
   1. Overview: 方向性C（HOMEだけ映画的、他の画面は2026-09-19の静かなApple風のまま）であること、動画を使わずスクロール連動だけであること（11.1・11.2）
   2. Elevation & Depth の「やらないこと」: 「3Dチルト、強いパララックス」の禁止は**HOME以外**に限ると明記する。HOMEの上限（画面1つ分でズーム2倍・回り込み45度、傾きなし、停止後0.5秒以内に停止、章の中で明暗を変えない、スクロールと無関係な動きはHOMEでは止める）を書く
   3. 新しい節「HOMEの映画的な見せ方」: 章の構成と重ね方、静止表示へ切り替える条件、静止表示＝カメラの始点、演出の開始は読み込みの後
-  4. Components: `cine-chapter`（舞台と本文）、`motion-toggle`（動きを止める）
+  4. Components: `cine-chapter`（舞台と本文）、`motion-toggle`（動きを止める。pill・1px hairline・13px・文字は Ink、hover と押された状態の文字は Action Blue Deep #2A6BA6、Action Blue #3B82C4 は枠とフォーカスリングだけ）
   5. Responsive Behavior: HOMEの章の390pxでの扱い
   6. 演出コンポーネント: `particle-field`・`dream-city` の `still` 属性。HOMEでは常に静止（既定案(a)）
   7. 「立体感(Depth)の方針」の L2 半透明: 今は「ヘッダー・メニュー等の上に重なる面だけ」に限っている。これを、**HOMEの章の本文の下地**（文字を舞台の絵の上で読めるようにする半透明のクリーム／濃紺。`backdrop-filter` は使わず、アルファだけ）まで広げると追記する。HOME以外には広げない
@@ -631,9 +658,9 @@ declare function validatePath(spec: ChapterSpec, viewportsPerChapter: number): P
 - HOME→PROFILE→HOME→戻るボタン、の順に移動し、`ScrollTrigger.getAll()` の数が増え続けないこと、他の画面の表示中にHOMEの舞台がDOMにないこと、待ち合わせのタイマーが残っていないことを確かめる（1.7・1.8・3.3）
 - 演出中に「動きを止める」を押す。また開発者ツールで CPU を20倍に絞って `low-fps` を起こす。どちらでも、本文の画面上の位置（`getBoundingClientRect().top`）が切替の前後で変わらないことを確かめる（6.3・13.1・13.5）
 - 止めた後にもう一度押して再開する、および「動きを減らす」設定をオン→オフにする。どちらでも演出が再び始まり、`ScrollTrigger.getAll()` のうち HomeCinema のトリガーが章の数を超えないこと（mount の重複がない）を確かめる。`low-fps` の後は、押しても再開しないことを確かめる
-- `--reduced-motion` でHOMEを `--steps 12` で撮り、HOME内に transform が付いた要素がないこと、場面の内容が演出ありと同じことを確かめる（6.1・6.2）
+- `--reduced-motion` でHOMEを `--steps 12` で撮り、`[data-cine-layer]` に恒等でない transform がないこと、場面の内容が演出ありと同じことを確かめる（6.1・6.2）
 - GSAP の `<script>` を遮断して開き、静止表示になり、コンソールエラーが出ないことを確かめる（1.6・8.2）
-- 読み込みの直後（`load` の前）にHOMEで transform が付いていないこと、演出が `load` の後に始まることを確かめる（7.2・7.3）
+- 読み込みの直後（`load` の前）にHOMEの `[data-cine-layer]` に恒等でない transform がないこと、演出が `load` の後に始まることを確かめる（7.2・7.3）
 
 ### 表示（1440px・390px）
 - 全画面で `npm run visual -- --page <画面>`: 横はみ出しとコンソールエラーがないこと（8.1・8.2）。HOMEは `--steps 12` で確かめる（全体撮影は sticky の舞台が伸びて意味がないため）
