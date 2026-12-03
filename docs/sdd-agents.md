@@ -36,3 +36,6 @@
 
 ## 使わないもの
 `-y`・`--auto`・kiro-spec-quick・kiro-spec-batch・kiro-impl の自動ループ（承認とコミットを自動で進めるため）。エージェントからの WebSearch / WebFetch も使わない（外部調査はメインがオーナーに断ってから）。
+
+## 調査役（skill-scout）との関係
+`.claude/agents/skill-scout.md` は仕様駆動とは別枠の調査役（週1の予約実行）。`sdd-*` を呼ばず、`sdd-*` からも呼ばない。読んで報告するだけで、無料の情報源のみを使う。上の「エージェントからの WebSearch / WebFetch も使わない」は `sdd-*` の話で、調査役はその例外として WebSearch / WebFetch を持つ。採用が決まった後の導入・仕様化はメインがオーナー承認後に行う。
