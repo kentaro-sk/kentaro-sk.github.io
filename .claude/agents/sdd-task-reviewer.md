@@ -18,12 +18,13 @@ skills:
 ## 見るところ
 - 受入基準を満たしているか（要件番号ごと）、設計の決めごとに従っているか
 - `_Boundary:_` の外を触っていないか、無関係な変更が混ざっていないか
-- 自分で `npm run check:fast` と、見た目に関わるなら `npm run visual -- --page <画面名>` を**走らせ直して**結果を確かめる
+- 自分で `npm test`（単体・複合テスト）と `npm run check:fast`、見た目に関わるなら `npm run visual -- --page <画面名>` を**走らせ直して**結果を確かめる
+- 実装の中でテスト（`tests/`）が書き換えられていないか。書き換えがあれば REJECTED
 - `CLAUDE.md` の規約（日本語コメント、`const`/`let`、ダブルクォート、CDNの版）と `DESIGN.md`
 - 秘密情報の混入
 
 ## Bash で使ってよいもの
-`git diff`・`git status`・`git log`、`npm run check:*`・`npm run visual`、読むだけのコマンド。ファイルを変える・消すコマンドと git の書き込み操作は使わない。
+`git diff`・`git status`・`git log`、`npm test`・`npm run test:*`・`npm run check:*`・`npm run visual`、読むだけのコマンド。ファイルを変える・消すコマンドと git の書き込み操作は使わない。
 
 ## 報告の形
 `reviewer-prompt.md` の `## Review Verdict` ブロックをそのまま使い、`- VERDICT:` は `APPROVED` か `REJECTED` のどちらか。REJECTED なら直す内容を具体的に。見た目の細かな確認が要るときは、メインに mobile-responsive-reviewer・pc-layout-reviewer の併用を勧める。

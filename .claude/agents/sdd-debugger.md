@@ -17,7 +17,8 @@ skills:
 - エラー・コンソール出力・差分から事実を集め、仮説を1つずつ確かめる。
 - 原因が仕様側（要件・設計・タスク分解の誤り、上流の別仕様）にあるなら、コードで回避せず `STOP_FOR_HUMAN` を返す。
 - 外部ドキュメントが要る場合は「要調査」として報告する（自分では検索しない）。
-- Bash は読む・確認するコマンドだけ（`git diff`・`git log`・`npm run check:*`・`npm run visual` など）。
+- Bash は読む・確認するコマンドだけ（`git diff`・`git log`・`npm test`・`npm run test:*`・`npm run check:*`・`npm run visual` など）。
+- 失敗したテストがある場合は、テスト側の誤りか製品側の不具合かを見分けて書く。
 
 ## 報告の形
 `debugger-prompt.md` の `## Debug Report` を使い、`- NEXT_ACTION:` は `RETRY_TASK` / `BLOCK_TASK` / `STOP_FOR_HUMAN` のどれか1つ。原因、根拠、直し方の計画（RETRY のとき）を含める。

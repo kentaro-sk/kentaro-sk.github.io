@@ -15,7 +15,9 @@ skills:
 
 ## 進め方
 - `requirements` と `design` の両方が approved でなければ、**作らずに止まる**。
-- このサイトにはテスト基盤がない。各タスクの「確認方法」は次で書く:
+- 各タスクの「確認方法」は次で書く:
+    - `docs/specs/<機能>/test-design.md` があれば、そのタスクで通すべきテストID（例: T-2.1-1）
+    - `npm test`（単体・複合テスト）
     - `npm run check:fast`（HTML・CSS構文）
     - `npm run visual -- --page <画面名>`（PC幅・スマホ幅の撮影、コンソールエラー・横はみ出し）
     - 必要なら `npm run check`（リンク切れ・画像サイズ・アクセシビリティ）

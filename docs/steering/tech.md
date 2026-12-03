@@ -24,11 +24,12 @@
 同じ `npm run` スクリプトを段階ごとに実行する（定義は `package.json` に一元化）。
 - 書き込み直前: 鍵・トークンの検出フックで書き込みを止める
 - 編集直後・ターン終了時: `check:html` / `check:css`
-- Pull Request: gitleaks・HTML構文・リンク切れ・CSS構文は**マージをブロック**。画像サイズ・アクセシビリティ（pa11y）・Lighthouseは**警告のみ**（ただし警告は必ず報告する）
+- Pull Request: gitleaks・HTML構文・リンク切れ・CSS構文・単体/複合テスト（`npm test`）は**マージをブロック**。画像サイズ・アクセシビリティ（pa11y）・Lighthouseは**警告のみ**（ただし警告は必ず報告する）
 
 ## よく使うコマンド
 ```bash
 npm run check:fast     # HTML + CSS（数秒）
+npm test               # 単体テスト（tests/unit）＋複合テスト（tests/integration）
 npm run check          # HTML/リンク/CSS/画像/アクセシビリティ
 npm run visual -- --page PROFILE   # PC幅・スマホ幅で撮影し、コンソールエラー・横はみ出しを検査
 ```
