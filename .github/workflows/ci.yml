@@ -55,6 +55,11 @@ jobs:
       - name: CSS構文チェック（stylelint）
         run: npm run check:css
 
+      - name: 単体テスト・複合テスト（node:test・失敗時はマージをブロック）
+        # 仕様駆動開発のテスト担当エージェントが書いたテスト（tests/）を実行する。
+        # 外部サービスへの送信はテスト側で止め、偽の応答に置き換えている。
+        run: npm test
+
       - name: 画像サイズチェック（1MB超は警告のみ）
         run: npm run check:images
 

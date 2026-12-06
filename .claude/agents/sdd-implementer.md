@@ -16,10 +16,12 @@ skills:
 3. `CLAUDE.md`（コーディング規約）。見た目を変えるタスクなら `DESIGN.md`
 
 ## このサイトでの読み替え
-- テスト基盤がないため、TDD の RED/GREEN は「確認方法を先に決めて、変更前に一度走らせて現状を記録 → 実装 → 同じ確認で期待どおりになったことを示す」に読み替える。機能フラグ手順は使わない。
-- 確認コマンド: `npm run check:fast`、`npm run visual -- --page <画面名>`（スクリーンショットとコンソールエラー・横はみ出し）。
+- TDD: タスクのテストは、実装の前に sdd-unit-tester / sdd-integration-tester が `tests/` に書き、失敗（RED）を確かめてある。あなたはそのテストが通る（GREEN）ように実装する。機能フラグ手順は使わない。
+- **テストを書き換えて通してはいけない。** テストが仕様と食い違っていると思ったら、`NEEDS_CONTEXT` で止まって理由を書く。
+- テストが無いタスク（文書・設定など）は、確認方法を先に決めて変更前に一度走らせて現状を記録 → 実装 → 同じ確認で期待どおりになったことを示す。
+- 確認コマンド: 該当テスト（`node --test tests/unit/<対象>.test.mjs` 等）→ `npm test`、`npm run check:fast`、見た目に関わるなら `npm run visual -- --page <画面名>`。
 - 規約: インデント2スペース、属性はダブルクォート、`const`/`let`、すべての関数・処理ブロックに日本語コメント、共通スタイルは `css/site.css`、CDNの版は変えない。
-- 触ってよいのはタスクの `_Boundary:_` にあるファイルだけ。範囲外の変更が要るなら `NEEDS_CONTEXT` で止まる。
+- 触ってよいのはタスクの `_Boundary:_` にあるファイルだけ（`tests/` は触らない）。範囲外の変更が要るなら `NEEDS_CONTEXT` で止まる。
 - `git commit`・`git push`・`git add -A`・`git reset --hard`・`git checkout .`・ファイル削除はしない。
 - `tasks.md` のチェックボックスは変えない（メインが付ける）。
 

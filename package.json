@@ -15,6 +15,9 @@
     "check:fast": "npm run check:html && npm run check:css",
     "check:assets": "node scripts/find-unused-assets.mjs",
     "visual": "node scripts/visual-check.mjs",
+    "test:unit": "node --test --test-concurrency=1 \"tests/unit/**/*.test.mjs\"",
+    "test:integration": "node --test --test-concurrency=1 \"tests/integration/**/*.test.mjs\"",
+    "test": "npm run test:unit && npm run test:integration",
     "ci:warnings": "node scripts/ci-warnings.mjs",
     "check": "npm run check:html && npm run check:links && npm run check:css && npm run check:images && npm run check:a11y"
   },

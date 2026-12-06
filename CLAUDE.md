@@ -158,6 +158,7 @@ CIの結果を確認したら、`gh pr merge` を実行する **前に** 必ず�
 - HTML構文チェック（`html-validate`）
 - リンク切れ・画像パス切れチェック（`linkinator`）
 - CSS構文チェック（`stylelint`）
+- 単体テスト・複合テスト（`npm test`。`tests/` 配下。詳細は `docs/sdd-agents.md` の「テストの仕組み」）
 - シークレットスキャン（`gitleaks`・Git履歴全体。CI最初のステップ。公開リポジトリで鍵が漏れると即事故のため必須扱い。
   編集時は `.claude/hooks/secret-scan-guard.js` が書き込み前にブロックする）
 
@@ -190,6 +191,30 @@ devDependencies を編集する。
 - Lighthouse CIはWindows環境ではchrome-launcherの一時フォルダ削除処理でOS固有のエラーが
   発生し、ローカル実行で正しく完了しないことを確認済み（2026-09-16）。GitHub Actions
   (Ubuntu)側では問題なく動く想定だが、閾値は実測前の仮設定であることに注意。
+
+---
+
+## 開発の進め方（仕様駆動・sddエージェント）（2026-12-03〜）
+
+> **機能の追加・変更・不具合修正は、原則として `.claude/agents/sdd-*.md`（11体）を使い、
+> `docs/sdd-agents.md` の流れに則って進める。**
+
+1. 仕様づくり: 要件（sdd-requirements-writer）→ 設計（sdd-design-writer）→ タスク分解（sdd-task-planner）と
+   テスト設計（sdd-test-designer）。各段階で sdd-spec-reviewer がレビューし、**オーナーの承認を得てから次へ進む**。
+   生成物は `docs/specs/<機能>/` に置く。
+2. 実装（1タスクずつ）: テスト担当（sdd-unit-tester / sdd-integration-tester）が先にテストを書いて失敗を確認 →
+   sdd-implementer がテストを通す（テストは書き換えない）→ sdd-task-reviewer が検証（失敗が続けば sdd-debugger）→
+   メインが日本語でコミット。
+3. 仕上げ: sdd-feature-validator が全体検証と仕様ずれ点検 → ずれは該当の writer が仕様書へ反映 → PR → オーナーの確認後にマージ。
+
+決まりごと:
+- `spec.json` の承認フラグを変えてよいのは、オーナーの承認を受けたメインだけ。`-y`・`--auto`・`kiro-spec-quick`・
+  `kiro-spec-batch`・`kiro-impl` の自動ループは使わない。
+- テストは `tests/`（`npm test` = 単体 `test:unit` ＋ 複合 `test:integration`）。外部サービスへは実際に送らない。
+
+省略してよい場合（その場合はPR本文に「sdd省略: 理由」を1行書く）:
+- 振る舞いを変えない小さな修正（文言・誤字・画像の差し替え・ドキュメントのみの変更など）
+- 本番障害などの緊急修正（後から仕様とテストを追いつかせる）
 
 ---
 
