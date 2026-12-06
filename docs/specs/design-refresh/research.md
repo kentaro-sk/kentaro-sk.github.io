@@ -132,12 +132,12 @@
 ## 刷新前の実測（Phase 0 で記入する）
 | 項目 | 1440px | 390px | 取り方 |
 |---|---|---|---|
-| Lighthouse 性能 / アクセシビリティ / ベストプラクティス / SEO（index.html） | — | — | CI成果物 `lighthouse-reports`、3回の中央値 |
-| LCP / CLS / TBT（index.html） | — | — | 同上（Lighthouseはモバイル設定で1回分） |
-| HOMEの演出用ファイルの転送量（JS・画像） | — | — | 同上の `network-requests` |
-| pa11y の指摘件数（index.html） | — | — | `npm run check:a11y` |
+| Lighthouse 性能 / アクセシビリティ / ベストプラクティス / SEO（index.html） | （CIはモバイル設定のみ） | 性能 **0.49**（0.53・0.49・0.37）/ 0.99 / 1.00 / 1.00 | CI成果物 `lighthouse-reports`、2026-12-03〜06の文書だけのコミット3回（実行 47130989141・47129928539・47128752616）の中央値。目標0.8に対し性能が未達（警告）。ほかの3項目は目標を満たす |
+| LCP / CLS / TBT（index.html） | （同上） | LCP **約53.2秒**（52.7・53.2・53.2）/ CLS **0** / TBT **515ms**（355・515・1222） | 同上（Lighthouse の模擬スロットリング値）。提案値（LCP 2.5秒・CLS 0.1・TBT 200ms）に対し、LCPとTBTが大幅に未達。CLSは達成 |
+| HOMEの演出用ファイルの転送量（JS・画像） | （同上） | ページ全体 約19.3MB（画像 約17.85MB、JS 約0.23MB、フォント 約0.87MB、CDN 約0.22MB、リクエスト123件）。HOMEの演出用に限った転送量は未分離（演出の canvas は自前JSのみで、画像は dream-city の6枚） | 同上の `network-requests`（実行 47130989141）。1.5MB以下の目標（7.4）は「HOMEに**加える**ファイル」の話で、現状の全体量とは別 |
+| pa11y の指摘件数（index.html） | 0件（CI、WCAG2AA、2026-12-03〜06の3回とも同じ） | — | CIログ。**注意**: `pages/mobility-3d.html` は pa11y が「Navigation timeout of 60000 ms」で実行に失敗（3回とも）。件数0は index.html のみ。ローカルの `npm run check:a11y` による再取得は未実施 |
 | HOMEをスクロール中のフレームレート（中央値・下位5%） | — | — | Phase 0 ではコードを変えない。Chrome の開発者ツールの Performance パネルで手で測る（390×844 は端末エミュレーションと CPU 4倍の絞り）。各2回 |
-| 性能の減点の内訳（LCPの要素、TBTの主な原因） | — | — | Lighthouse の診断。HOMEの中か外かを切り分ける |
+| 性能の減点の内訳（LCPの要素、TBTの主な原因） | — | **LCPの要素は PROFILE 画面のプロフィール写真**（`images/profile/photo-kentaro.jpg`）で、HOMEの外。画像だけで約17.85MBが index.html の読み込み時に転送され、上位は STORY・WORKS・PROFILE の画像（各1.4〜2.3MB）。TBT の主因は GSAP ScrollTrigger の評価（約1.15秒）、React と ReactDOM（合わせて約1.15秒）、index.html のテンプレート組み立て（約0.5秒）。演出用の自前JS 5本（support.js、particle-field.js、dream-city.js、journey-scene.js、flow-cycle.js）は描画をブロックする読み込み（各0.3〜0.75秒） | Lighthouse の診断（実行 47130989141）。**切り分け**: LCP・転送量・TBTの大半は、HOMEの外（全画面の画像と実行基盤の読み込み）が原因。要件14（HOME以外を変えない）の範囲では、7.1（性能0.8）・7.2（LCP 2.5秒）に届かない見込みが高い |
 | HOME以外の全画面のスクリーンショット | — | — | 既存の `npm run visual -- --page <各画面> --out <前用フォルダ>`（高さは既定の900px。刷新後も同じ条件で撮って比べる） |
 
 ## References
