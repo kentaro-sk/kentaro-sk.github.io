@@ -1,9 +1,9 @@
 {
   "feature_name": "design-refresh",
   "created_at": "2026-12-03T14:10:00Z",
-  "updated_at": "2026-12-06T04:00:00Z",
+  "updated_at": "2026-12-06T02:50:00Z",
   "language": "ja",
-  "phase": "tasks-generated",
+  "phase": "tasks-approved",
   "reverse_engineered": false,
   "approvals": {
     "requirements": {
@@ -16,8 +16,8 @@
     },
     "tasks": {
       "generated": true,
-      "approved": false
+      "approved": true
     }
   },
-  "ready_for_implementation": false
+  "ready_for_implementation": true
 }
