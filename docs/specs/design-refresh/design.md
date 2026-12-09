@@ -1,9 +1,9 @@
 # 設計書: design-refresh（HOMEの映画的な見せ方）
 
-> **設計はオーナー承認済み（2026-12-06）。** 2026-12-03に設計担当が作成し、sdd-spec-reviewer の指摘で3回改訂した。`spec.json` の `design.approved` は true。タスクは未承認で、実装コードは、タスクの承認まで書かない。
-> **承認条件（満たし済み／継続）**: 「Phase 0 刷新前の実測」を先に行い、要件7.1（Lighthouse 各0.8以上）・7.2 の扱いはオーナーが実測を見て決める（2026-12-06のオーナー決定）。決まるまで、性能目標に関わるタスクは確定させない。現状の性能スコアは0.5で、HOMEの範囲の変更だけでは0.8に届かない見込みが高い（「Performance & Scalability」）。
-> 要件で「（提案値）」とされた数値（7.2・7.4・7.5・12.2〜12.4・13.1）も、Phase 0 の実測と並べてオーナーが確定する。それまでは提案値を暫定の目標とする。
-> 「（提案）」と書いた箇所は、オーナー確認事項（末尾）の既定案。別案が選ばれたら、その箇所だけを直す。調査の記録は `research.md` の「設計フェーズの調査」。
+> **承認状態（2026-12-06時点）**: 要件・設計・タスクはオーナー承認済み（`spec.json` の `requirements`・`design`・`tasks` の `approved` はいずれも true）。その後に改訂した `tasks.md`（描画負荷の切り分け・Phase 1 の計測などの追加）と `test-design.md` は、**オーナーの再承認待ち**。再承認までは、改訂で足したタスクとテストに沿った実装を始めない。設計は2026-12-03に設計担当が作成し、sdd-spec-reviewer の指摘で改訂を重ねた（2026-12-06の改訂: 性能の計測区間のリスク、要件14の自動判定、テストの前提の追記）。
+> **承認条件（7.1・7.2は満たし済み、7.5・13.1は未決）**: 「Phase 0 刷新前の実測」は完了した（`research.md` の「刷新前の実測」「Phase 0 の結果」）。実測を見たオーナーが要件7.1・7.2を**選択肢A「刷新前の中央値を下回らない」**に決め（2026-12-06）、要件が改訂された。判定はCIの Lighthouse 3回の中央値で行う（「Performance & Scalability」）。
+> 要件で「（提案値）」とされた数値のうち、7.4・12.2〜12.4 は提案値を暫定の目標とする。**7.5（フレームレート）と13.1（低fpsで静止へ切り替える基準値）は未決**（オーナーの返事待ち）。現行HOMEが約15fpsのため、13.1の「20fps未満が2秒」は演出が始まる前に発動してしまう（「Performance & Scalability」の「未決: 7.5・13.1」）。決まるまで、この2つに関わるタスクは確定させない。
+> オーナー確認事項1〜9は既定案どおりに決定済み（末尾の「オーナー決定」）。確認事項10（テスト用の読み取り口の公開）は「既定: 許可」で確認待ち。調査の記録は `research.md` の「設計フェーズの調査」。
 
 ## Overview
 **Purpose**: HOMEだけを、スクロールに合わせてカメラが進む・寄る・回り込む「映画的」な見せ方にする（方向性C）。動画ファイルは使わない。
@@ -14,7 +14,7 @@
 - HOMEの5つの章（PCは5、390pxは4）で、スクロール量だけで決まるカメラの動き（ズーム・横移動・左右の回り込み）を見せる
 - 既定は静止表示とし、条件がそろい、ページの読み込みが終わってから演出を足す
 - 動きの上限（画面1つ分でズーム2倍・回り込み45度、傾きなし、スクロール停止後0.5秒以内に停止）を実行時に守る
-- スクロールと関係なく動く表示は、HOMEでは演出中も止めておく（提案）
+- スクロールと関係なく動く表示は、HOMEでは演出中も止めておく（オーナー確認事項3で決定、2026-12-06）
 - 新しい書体・色・画像・ライブラリを足さない
 
 ### Non-Goals
@@ -29,10 +29,11 @@
 ### This Spec Owns
 - HOMEの `<main data-screen-label="HOME">` の中のマークアップ（章の構成・舞台・本文の重ね方・「動きを止める」ボタン）
 - HOMEの動きのモード判定（演出 / 静止）と、その理由の管理（`HomeMotionGate`。`index.html` の `Component` 内）
-- HOMEのカメラ演出（`js/home-cinema.js` の `window.HomeCinema`）: 章ごとのカメラの道筋、ScrollTrigger の作成と片付け、章の長さの監視、上限の検査、描画の遅さの検出
+- HOMEのカメラ演出（`js/home-cinema.js` の `window.HomeCinema`。公開するのは `mount`・`unmount` と、テスト用の読み取り口 `poseAt`・`validatePath`・`chapters`）: 章ごとのカメラの道筋、ScrollTrigger の作成と片付け、章の長さの監視、上限の検査、描画の遅さの検出
 - `particle-field` と `dream-city` に足す `still` 属性の振る舞い（属性がないときは今と同じ）
 - `css/site.css` 末尾の「HOME刷新」ブロック（すべてのセレクタをHOMEの `<main>` の内側に限定）
 - 確認用の `scripts/visual-check.mjs` のオプション追加、素材台帳 `docs/asset-licenses.md`、`DESIGN.md` のHOME方針の追記
+- 要件14の自動判定（ScopeCheck）: 基準コミット `43e79ef` の固定、画面の指紋の取得処理・生成スクリプト・基準の JSON・比較テスト、`tests/helpers/browser.mjs` の `waitUntil` 指定
 
 ### Out of Boundary
 - 画面状態・`go()`・`pageFromHash()`・`popstate`・メニュー開閉（`spa-navigation`）。この仕様は `fx()` の呼び出しを差し替えるだけで、遷移の振る舞いは変えない
@@ -124,7 +125,19 @@ js/
                           # 演出可のときだけ読み込む
 docs/
 └── asset-licenses.md     # 新規。素材台帳（入手元・ライセンス名・無料であること・確認日）
+scripts/
+└── capture-screen-fingerprint.mjs   # 新規。HOME以外の画面の指紋（位置・計算後スタイル）を JSON に書き出す。
+                                     # 基準コミット 43e79ef の状態で、タスク3.1より前に1回だけ実行する
+tests/
+├── helpers/
+│   └── screen-fingerprint.mjs       # 新規。指紋の取得処理（生成スクリプトと比較テストで共用）
+├── fixtures/
+│   └── design-refresh/
+│       └── screens-fingerprint.json # 新規。基準の指紋（43e79ef で取得。以後作り直さない）
+└── integration/
+    └── design-refresh-scope.test.mjs  # 新規。要件14の自動判定（git の不変判定と指紋の前後比較）
 ```
+- `tests/` 配下の他のテストファイル（単体・複合）の名前と分け方は `test-design.md` に従う。上の3つは、この設計が決める要件14の判定の置き場所。
 
 ### Modified Files
 - `index.html`
@@ -145,7 +158,9 @@ docs/
   - `--reduced-motion`: `prefers-reduced-motion: reduce` を模擬する
   - `--fps`: 一定速度でスクロールし、rAF の間隔からフレームレートの中央値と下位5%を出す
   - `--cpu-throttle <倍率>`: CPUを絞る
+  - `--block <パターン>`: URL がパターンに合う読み込みを遮断する（複数はカンマ区切り）。GSAP の遮断（1.6・8.2）、舞台画像の遮断（`load-failed`）、描画負荷の切り分け（演出スクリプトを1つずつ遮断）に使う
   - あわせて、`[home-cinema]` で始まる警告を「問題」として数える
+- `tests/helpers/browser.mjs` — `open()` に `waitUntil` の指定を足す（既定は今と同じ `"load"`。`pages/mobility-3d.html` のように `load` が終わらないページを `"domcontentloaded"` で開くため。「要件14の自動判定」）
 - `DESIGN.md` — 追記と修正（要件11。内容は「DesignDocUpdate」）
 - `docs/specs/visual-effects/requirements.md`・`design.md` — `still` 属性の追記（同じ作業の中で、要件担当と設計担当が改訂する。要件の「隣接する期待」）
 - `docs/specs/design-refresh/research.md` — Phase 0 の実測値を記入する
@@ -171,7 +186,7 @@ stateDiagram-v2
 - **静止へ移るときは必ず `unmount` し、再開するときは `mount` し直す**（`freeze` や `resume` は持たない）。`unmount` は層の変形を外して始点に戻すので、静止へ移っても本文の位置は変わらない（13.5）。
 - **演出の途中で静止へ移るときの見え方（12.5・6.2）**: カメラが始点から離れた位置で変形を外すと、舞台の絵が一度に始点へ飛ぶ。これを「スクロール位置が少し変わっただけで場面が飛ぶ」動きにしないため、HOMEに残ったまま静止へ移るとき（止める操作・描画が遅い・動きを減らす設定・例外）は、`unmount(true)` で次の順に切り替える。(1) 舞台の層を不透明度0へ0.15秒で消す（舞台の背景は章の地の色なので、明るさの系統は変わらない。12.2） (2) 変形を外す (3) 不透明度1へ0.15秒で戻す。合計0.3秒以内の、不透明度だけの変化になる（6.2 の「0.3秒以内の明るさ・透明度の変化」に収まる）。動きを減らす設定がオンになった場合も、位置・大きさの変化は起きない。HOMEを離れるときの `unmount()` は、舞台ごとDOMから消えるため、この切替を挟まない。再開（「動きを止める」をもう一度押す、または「動きを減らす」設定がオフになる）では、残る理由がなければ `Waiting` に戻る。このとき `load` は済んでいて `js/home-cinema.js` も読み込み済みなので、アイドル時間を1回待ってすぐに `mount` する。`low-fps`・`error` など同じ訪問中は消えない理由が残っていれば、再開しない。
 - **演出の開始はページの読み込みが終わった後**にする。`document.readyState === 'complete'` でなければ `load` を待つ。その後、`requestIdleCallback`（`timeout: 1500`）があれば空き時間を待ち、なければ `setTimeout` で300ms待つ。それまで `data-home-motion="static"` のままにする（7.2・7.3）。
-- 静止の理由は `reduced-motion`・`save-data`・`unsupported`・`load-failed`・`user-stop`・`low-fps`・`error` の7つ。`power-saving` は、標準の検出方法がないため既定では使わない（提案。オーナー確認事項6）。`user-stop` と `low-fps` は `sessionStorage` に残し、同じタブを閉じるまで保つ（6.3・13.1）。`reduced-motion` は、その時点の設定から毎回求める。
+- 静止の理由は `reduced-motion`・`save-data`・`unsupported`・`load-failed`・`user-stop`・`low-fps`・`error` の7つ。`power-saving` は、標準の検出方法がないため使わない（オーナー確認事項6で決定、2026-12-06。重い端末は描画速度の切替 13.1 で拾う）。`user-stop` と `low-fps` は `sessionStorage` に残し、同じタブを閉じるまで保つ（6.3・13.1）。`reduced-motion` は、その時点の設定から毎回求める。
 - `Static` から戻れるのは、残る理由がなくなったときだけ。`low-fps`・`save-data`・`unsupported`・`load-failed`・`error` は、同じ訪問の間は消えない。
 
 ### HOMEに入る・離れる
@@ -220,12 +235,12 @@ sequenceDiagram
 | 1.7 | HOME非表示中は描画停止 | HomeMotionGate, HomeCinema | `<sc-if>` で要素ごと消える、`unmount` | 入る・離れる |
 | 1.8 | 戻ったとき二重に動かない | HomeMotionGate, HomeCinema | 要素の同一性と `isConnected`、`unmount` | 入る・離れる |
 | 2.1 | 動画を使わない | CineChapters | `<video>` を置かない | — |
-| 2.2 | 5秒超の自動の動きに止める操作 | StillAttribute, HomeMotionGate, MotionToggle | HOMEではスクロールと無関係な動きを常に止める（提案）。止める操作はカメラにも効く | — |
+| 2.2 | 5秒超の自動の動きに止める操作 | StillAttribute, HomeMotionGate, MotionToggle | HOMEではスクロールと無関係な動きを常に止める（確認事項3で決定）。止める操作はカメラにも効く | — |
 | 3.1 | 他画面は現行方針のまま | HomeCineStyles | CSSをHOME内に限定 | — |
 | 3.2 | 他画面に大きな演出を足さない | HomeMotionGate | HOMEの `<main>` がないときは片付けだけ | — |
 | 3.3 | 演出を他画面に持ち込まない | HomeMotionGate, HomeCinema | `unmount` | 入る・離れる |
 | 3.4 | ナビの位置と操作を同じに | — | ヘッダーを変えない | — |
-| 4.1 | head の値を変えない | — | `<head>` 1〜117行を変えない | — |
+| 4.1 | head の値を変えない | ScopeCheck | `<head>` を変えない。基準コミットとの `<head>` のハッシュ比較 | — |
 | 4.2 | OGP画像を変えない | — | `images/og-image.jpg` に触れない | — |
 | 4.3 | sitemap・robots を変えない | — | 対象外のファイル | — |
 | 4.4 | ハッシュURLの表示を変えない | VisualCheckOptions | `pageFromHash` を変えない、`--hash` で確認 | — |
@@ -240,11 +255,11 @@ sequenceDiagram
 | 6.6 | キーボード操作と見えるフォーカス | MotionToggle, HomeCineStyles | `:focus-visible` のリング | — |
 | 6.7 | 代替テキストと飾りの除外 | CineChapters | 内容の画像は既存の `alt`、飾りの層は `aria-hidden` | — |
 | 6.8 | pa11y の件数を増やさない | VisualCheckOptions, 検証 | Phase 0 の件数と比較 | — |
-| 7.1 | Lighthouse 各0.8以上 | 全体, 検証 | **承認条件**: Phase 0 の後にオーナーが扱いを決める | — |
-| 7.2 | LCP 2.5秒・CLS 0.1・TBT 200ms（提案値） | CineChapters, HomeMotionGate | 演出は load 後のアイドルで開始、舞台の寸法をCSSで先に確定 | モード |
+| 7.1 | 性能スコアを刷新前の中央値（0.49）以上、他の3項目は0.8以上（CI3回の中央値で判定） | 全体, 検証 | 新規の読み込みは load 後の `js/home-cinema.js` だけ。CIの Lighthouse を3回実行し中央値で比べる（オーナー決定A、2026-12-06） | モード |
+| 7.2 | LCP（約53.2秒）・TBT（515ms）・CLS（0）を刷新前の中央値より悪化させない（CI3回の中央値で判定） | CineChapters, HomeMotionGate, 検証 | 演出は load 後のアイドルで開始（LCP・TBTへの影響を減らす。ただし TBT の計測区間は TTI まで続き、Lighthouse はデータ節約も動きを減らす設定も模擬しないため、`home-cinema.js` の読み込みとトリガー作成が計測に入りうる。リスクとして扱い、タスク10.2の診断で確かめる）、舞台の寸法をCSSで先に確定（CLS 0 を保つ） | モード |
 | 7.3 | 演出を待たず見出しとナビを表示 | CineChapters | 見出しは流れの中で最初から不透明（`riseIn` と `homeReveal` をHOMEで外す） | — |
 | 7.4 | 演出用ファイル合計1.5MB以下（提案値） | HomeCinema | 新規は `js/home-cinema.js` だけ | — |
-| 7.5 | PC 60fps・スマホ 30fps 目安（提案値） | HomeCinema, StillAttribute | transform だけを動かす、canvas は静止画を1回描くだけ、画素の上限 | — |
+| 7.5 | PC 60fps・スマホ 30fps 目安（提案値。**基準は未決**、現行は約15fps） | HomeCinema, StillAttribute | transform だけを動かす、canvas は静止画を1回描くだけ、画素の上限。描画負荷の切り分けを最初のタスクにする案（Performance & Scalability） | — |
 | 7.6 | 画像1ファイル1MB以下 | — | 新しい画像を足さない | — |
 | 7.7 | 書体を増やさない | — | 書体の読み込みを変えない | — |
 | 7.8 | ビルドなし・フレームワークなし | 全体 | 素のJS、動的な `<script>` の読み込み | — |
@@ -272,15 +287,15 @@ sequenceDiagram
 | 12.4 | 画面を傾けない（提案値） | HomeCinema | 姿勢の型にロールを持たない | — |
 | 12.5 | 不連続な動きをしない | HomeCinema | 連続な補間、`validatePath` の連続性検査、短い章を除外 | — |
 | 12.6 | スクロールより先回りしない | HomeCinema, StillAttribute | `scrub` は遅れて追うだけ、行き過ぎるイージングを使わない（対象の範囲はオーナー確認事項3） | — |
-| 13.1 | 2秒以上20fps未満で静止 | HomeCinema, HomeMotionGate | `FrameGuard` から `onFallback('low-fps')` | モード |
+| 13.1 | 2秒以上20fps未満で静止（提案値。**基準値は未決**） | HomeCinema, HomeMotionGate | `FrameGuard` から `onFallback('low-fps')`。閾値と継続時間は定数1か所にまとめ、基準値の確定で差し替える | モード |
 | 13.2 | データ節約時は静止・演出用ファイルを読まない | HomeMotionGate | `save-data` の理由、`home-cinema.js` を読み込まない | モード |
-| 13.3 | 省電力時は静止 | HomeMotionGate | 標準の検出方法がないため判定しない（2026-12-06オーナー決定） | モード |
+| 13.3 | 省電力時は静止 | HomeMotionGate | 判定しない（標準の検出方法がないため。2026-12-06オーナー決定。重い端末は 13.1 で拾う） | モード |
 | 13.4 | 描画機能がなければエラーなしで静止 | HomeMotionGate | `unsupported` の理由 | モード |
 | 13.5 | 自動切替で位置と内容を変えない | HomeCinema, CineChapters | `unmount`: 変形を外して始点に戻すだけ、文書の高さは不変 | モード |
-| 14.1 | 他画面を変えない | HomeCineStyles, HomeMotionGate, 検証 | HOME限定のセレクタと判定、前後比較 | — |
-| 14.2 | `pages/` を変えない | HomeMotionGate | iframe は親から一時停止するだけ | — |
-| 14.3 | 他画面の前後比較で同じ見た目 | VisualCheckOptions | Phase 0 の撮影と比較 | — |
-| 14.4 | 共通部分の変化はHOMEだけ | — | 共通部分を変えない | — |
+| 14.1 | 他画面を変えない | HomeCineStyles, HomeMotionGate, ScopeCheck | HOME限定のセレクタと判定、基準コミット `43e79ef` との HOME以外の `<main>` のハッシュ比較と画面の指紋の比較 | — |
+| 14.2 | `pages/` を変えない | HomeMotionGate, ScopeCheck | iframe は親から一時停止するだけ、`git diff --quiet 43e79ef -- pages/` | — |
+| 14.3 | 他画面の前後比較で同じ見た目 | ScopeCheck, VisualCheckOptions | 1440・390 の指紋（位置・計算後スタイル）の前後比較、Phase 0 の撮影は補助の見比べ | — |
+| 14.4 | 共通部分の変化はHOMEだけ | ScopeCheck | 共通部分を変えない。ヘッダー・フッター・メニューのハッシュ比較と他画面での指紋比較 | — |
 | 14.5 | 他画面への展開は別仕様 | — | Out of Boundary | — |
 | 15.1 | 配色と書体を使い続ける | HomeCineStyles, CineChapters | DESIGN.md のトークンだけを使う | — |
 | 15.2 | 新しい色・書体を加えない | HomeCineStyles, DesignDocUpdate | 文字の下地はクリームと濃紺のアルファ違いだけ | — |
@@ -296,6 +311,7 @@ sequenceDiagram
 | StillAttribute | `js/particle-field.js`・`js/dream-city.js` | `still` の間は動く描画をしない | 2.2, 6.1, 7.5, 12.1, 12.6 | なし | State（属性契約） |
 | HomeCineStyles | `css/site.css` 末尾 | HOME限定の重ね方・舞台・文字の下地・reduce・390px | 1.4, 3.1, 6.1, 6.5, 6.6, 8.1, 14.1, 15.1, 15.2 | CineChapters (P0) | — |
 | VisualCheckOptions | `scripts/visual-check.mjs` | 実測と確認の手段 | 4.4, 6.8, 7.1, 7.2, 7.5, 8.1, 8.2, 8.4, 14.3 | puppeteer (P1) | Batch |
+| ScopeCheck | `tests/integration/design-refresh-scope.test.mjs`・`tests/helpers/screen-fingerprint.mjs`・`scripts/capture-screen-fingerprint.mjs`・`tests/fixtures/design-refresh/screens-fingerprint.json` | 要件14を基準コミットとの前後比較で自動判定する | 4.1〜4.3, 4.5, 14.1〜14.4 | git（`fetch-depth: 0`）(P0), puppeteer (P1) | Batch |
 | AssetLedger | `docs/asset-licenses.md` | 外部素材の記録 | 9.1〜9.5, 10.1〜10.5 | — | — |
 | DesignDocUpdate | `DESIGN.md` | HOMEの新方針を正本に書く | 11.1〜11.3 | — | — |
 
@@ -352,7 +368,7 @@ main[data-screen-label="HOME"][data-home-motion="{{ homeMotionAttr }}"]   ← re
 | `works`（舞台なし） | クリーム | — | 「これまでの活動」と3枚のカード（リンク） | — | — | なし（演出時だけ不透明度の出現演出） |
 | `setback` | クリームの濃淡 | 挫折のイラスト（既存、`alt` 付き） | 「自分を変えた、挫折。」と本文 | 200svh / 200svh | 約1.0 / 約1.1 | 回り込み: 向き 0→−20度、ズーム1→1.5 |
 | `vision` | クリーム | 日本地図の iframe（`pages/japan-glow.html`、変更なし） | 「地域創生」と一文 | 200svh / 200svh | 約1.0 / 約1.1 | 寄る: ズーム1→1.3、向き 0→10度 |
-| `city` | 濃紺 | `dream-city`（`still` のまま。提案） | なし | 300svh / 舞台なし | 約2.0 / — | 寄る（ズームだけ）: ズーム1→1.25、原点は右下、移動と向きの変化はなし。390pxでは3:2の通常ブロック（演出なし。HomeCineStyles） |
+| `city` | 濃紺 | `dream-city`（`still` のまま。確認事項3で決定） | なし | 300svh / 舞台なし | 約2.0 / — | 寄る（ズームだけ）: ズーム1→1.25、原点は右下、移動と向きの変化はなし。390pxでは3:2の通常ブロック（演出なし。HomeCineStyles） |
 
 - `city` の右下の操作パネル（`dream-city` の `.dpanel`。`right:24px; bottom:24px`）が舞台の外に出ないことの計算: 層の原点を右下（100% 100%）にしてズームだけをかけると、右下の角は動かない。パネルの右端と下端の舞台の角からの距離は 24px × 1.25 = 30px になり、パネル自体の大きさ（幅約200px × 高さ約78px）は 1.25倍の約250px × 98px になる。どちらも舞台（1440×832）の内側に収まる。移動（x, y）と回り込み（yaw）を加えると角が動くため、`city` では使わない。
 | `contact`（舞台なし） | クリーム | — | 「CONTACT」と GET IN TOUCH | — | — | なし |
@@ -390,7 +406,7 @@ main[data-screen-label="HOME"][data-home-motion="{{ homeMotionAttr }}"]   ← re
 
 - 置き場所: 第1章 `prologue` のリード文の直下。最初の画面に入ることは CineChapters の表のとおり。
 - 形: `<button type="button" aria-pressed="{{ homeMotionPressed }}">動きを止める</button>`。**ラベルは「動きを止める」で固定し、状態は `aria-pressed` だけで伝える**（押されている＝止まっている）。読み上げ名は「動きを止める」、状態は「押されています／押されていません」と読まれる。見た目では、押された状態のときに枠を Action Blue（#3B82C4）、文字を Action Blue Deep（#2A6BA6）にし、アイコン（`aria-hidden`）を一時停止から再生の形に替える。
-- 表示の条件: `<sc-if value="{{ homeMotionToggleVisible }}">`。静止の理由が「なし」か `user-stop` だけのときに表示する。それ以外の理由（動きを減らす設定・データ節約・未対応・読み込み失敗・描画が遅い・例外）で静止しているときは止めるものがないため、表示しない（提案。オーナー確認事項4）。
+- 表示の条件: `<sc-if value="{{ homeMotionToggleVisible }}">`。静止の理由が「なし」か `user-stop` だけのときに表示する。それ以外の理由（動きを減らす設定・データ節約・未対応・読み込み失敗・描画が遅い・例外）で静止しているときは止めるものがないため、表示しない（オーナー確認事項4で決定、2026-12-06）。
 - 見た目（`DESIGN.md` に `motion-toggle` として追記）: 高さ44px以上のタップ領域、1px hairline の枠、`{rounded.pill}`、Zen Kaku Gothic New 13px、Ink の文字。hover と押された状態の文字は **Action Blue Deep（#2A6BA6）**（13pxの小さい文字のため。Action Blue は #FFFDF5 の上で約3.6:1で AA に届かない。DESIGN.md の Colors の規則どおり）。**Action Blue（#3B82C4）は枠とフォーカスリングだけ**に使う。静止時の影はなし。
 - 押すと `toggleHomeMotion` を呼ぶ。止めるときは `user-stop` を足して HomeCinema を unmount し、`state.homeMode` を static にする（`aria-pressed="true"`）。再開するときは `user-stop` を外し、残る理由がなければ状態図の `Waiting` から mount し直す（`aria-pressed="false"`）。`low-fps` など消えない理由が残っているときは、再開せずにボタンを隠す。
 - `renderVals` に足す値:
@@ -416,7 +432,7 @@ main[data-screen-label="HOME"][data-home-motion="{{ homeMotionAttr }}"]   ← re
 
 **Responsibilities & Constraints**
 - HOMEの `<main>` がDOMにないときは、自分が始めた待ち合わせと HomeCinema の片付けだけをする（他の画面には一切作用しない。3.2・14.1）。
-- **スクロールと関係なく動く表示は、HOMEでは演出中も止めておく（提案・既定案(a)）**。対象は `particle-field` の回転と図形の切替、`dream-city` の時間の自動再生とスクロール連動パン、日本地図の iframe の `ripple`・`breathe`。カメラの動きは HomeCinema の `scrub` だけに一本化する。このため、HOMEには「スクロールと無関係に5秒を超えて自動で動く表示」がなくなる（2.2 の条件に当たらない）。12.6 の「先回りしない」の対象をカメラに限ると解釈して、これらを演出中に動かす案(b)は、オーナー確認事項3。
+- **スクロールと関係なく動く表示は、HOMEでは演出中も止めておく（案(a)。オーナー確認事項3で決定、2026-12-06）**。対象は `particle-field` の回転と図形の切替、`dream-city` の時間の自動再生とスクロール連動パン、日本地図の iframe の `ripple`・`breathe`。カメラの動きは HomeCinema の `scrub` だけに一本化する。このため、HOMEには「スクロールと無関係に5秒を超えて自動で動く表示」がなくなる（2.2 の条件に当たらない）。12.6 の「先回りしない」の対象をカメラに限ると解釈して、これらを演出中に動かす案(b)は、オーナー確認事項3。
   - (a) では `homeStillAttr` は常に `''`。(b) を選んだ場合は、`state.homeMode` が `cinema` のとき `null` にする（`renderVals` の1か所だけを直す）。
 - `still` の結び付け: React（DCランタイム）が `x-import` の属性として `still` を描画する。実装の最初に、値が `null` のとき属性が外れることを確かめる。外れない場合は代わりに、`homeMotionSync()` の中で HOME内の `particle-field`・`dream-city` に `toggleAttribute('still', on)` を毎回かけ直す方式にする（要素が作り直されても、次の `fx()` で同期し直せる）。
 - 日本地図の iframe の一時停止: `pages/japan-glow.html` は変えない。親の側から、同一オリジンの `contentDocument` に `* { animation-play-state: paused !important; }` のスタイルを1つ足す。iframe の読み込み前なら `load` を待つ。アクセスできないとき（`file://` など）は何もせず、`[home-cinema]` の警告だけを出す（扱いはオーナー確認事項5）。既定案(a)では、HOMEにいる間は常に一時停止する。
@@ -440,7 +456,7 @@ main[data-screen-label="HOME"][data-home-motion="{{ homeMotionAttr }}"]   ← re
 type HomeStillReason =
   | 'reduced-motion' | 'save-data' | 'unsupported'
   | 'load-failed' | 'user-stop' | 'low-fps' | 'error';
-  // 'power-saving' はオーナー確認事項6で「判定する」と決まった場合にだけ足す
+  // 'power-saving' は持たない（オーナー確認事項6で「判定しない」に決定、2026-12-06）
 
 type HomeMotionMode =
   | { mode: 'cinema' }
@@ -538,6 +554,12 @@ interface HomeCinema {
   // 静止へ移るとき・HOMEを離れるときの両方で使う。再開は mount をもう一度呼ぶ。
   // crossfade=true（HOMEに残ったまま静止へ移るとき）は、層の不透明度を0.15秒で0→変形を外す→0.15秒で1に戻す
   unmount(crossfade?: boolean): void;
+
+  // テスト用の読み取り口（オーナー確認事項10、既定: 許可）。利用者の画面には何も出ず、振る舞いも変えない。
+  // 単体テストが純関数と道筋の表を GSAP なしで直接呼べるようにするためだけに公開する。
+  readonly poseAt: typeof poseAt;
+  readonly validatePath: typeof validatePath;
+  readonly chapters: ReadonlyArray<Readonly<ChapterSpec>>;   // Object.freeze した表（キーの配列も凍結）
 }
 
 // 内部の純関数（副作用を持たせない）
@@ -548,10 +570,11 @@ declare function validatePath(spec: ChapterSpec, viewportsPerChapter: number): P
 - 層の変形: `depth` が d の層は `translate3d(x·d %, y·d %, 0) scale(1 + (zoom − 1)·d) rotateY(yaw·d deg)`。`perspective` は層の親の `[data-cine-cam]` にある（CineChapters の「変形と奥行きの置き場所」）。`rotateZ` と `rotateX` は使わない（12.4）。
 - Preconditions: `root` が接続済みで、`window.gsap` と `window.ScrollTrigger` がある。
 - Postconditions: `mount` が true を返したとき、演出する章ごとにトリガーが1つあり、`FrameGuard` と `ResizeObserver` が動いている。false のときは何も作っていない。
+- テスト用の読み取り口（`poseAt`・`validatePath`・`chapters`）は、`mount` / `unmount` の状態に関係なく読める。`chapters` は凍結した表で、テストから書き換えても演出には効かない（内部は同じ表を参照し、凍結によって書き換え自体を防ぐ）。HomeMotionGate はこれらを使わない。
 - Invariants: 同時に mount されている root は1つだけ。`unmount` の後、HomeCinema が作ったトリガー・rAF・Observer・リスナーは残っていない。片付けるのは自分が作ったトリガーの一覧だけで、STORYの `_heroST` には触れない。
 
 ##### State Management
-- **FrameGuard**（13.1）: HOMEが画面に出ていて、タブが表示されている間だけ、rAF の間隔を測る。毎秒20コマ未満が2秒以上続いたら `onFallback('low-fps')` を呼ぶ。タブが裏に回っている間（`document.hidden`）は測らない。mount 直後の1秒は、揺れとして数えない。
+- **FrameGuard**（13.1）: HOMEが画面に出ていて、タブが表示されている間だけ、rAF の間隔を測る。毎秒20コマ未満が2秒以上続いたら `onFallback('low-fps')` を呼ぶ。タブが裏に回っている間（`document.hidden`）は測らない。mount 直後の1秒は、揺れとして数えない。閾値（毎秒20コマ）と継続時間（2秒）は `home-cinema.js` の先頭の定数1か所に置く。**この基準値は未決**（現行HOMEが約15fpsのため、このままでは演出の開始直後に `low-fps` が発動しうる。「Performance & Scalability」の「未決: 7.5・13.1」）。
 - `unmount()` は ScrollTrigger を kill してから層の transform を空にし、`will-change` を外す。本文は流れの中にあるため、位置は変わらない（13.5）。`mount()` の前には内部で `unmount()` 済みであることを確かめ、残っていれば先に片付ける。
 
 **Implementation Notes**
@@ -635,19 +658,21 @@ declare function validatePath(spec: ChapterSpec, viewportsPerChapter: number): P
 サーバ側の監視はない。開発時は `visual-check` が `[home-cinema]` の警告とコンソールエラーを「問題」として数える。CIの警告（pa11y・Lighthouse・画像サイズ）は、緑でも報告する（既存のルール）。
 
 ## Testing Strategy
-自動テストの仕組みはないため、`scripts/visual-check.mjs`（拡張後）と既存のCIで確かめる。
+自動の確認は `npm test`（`tests/` 配下。単体 `test:unit` ＋ 複合 `test:integration`。CIの必須チェック）を前提にする。共通の準備は `tests/helpers/browser.mjs`（ローカル配信・ヘッドレスブラウザ・外部通信の遮断）。テスト項目の一覧と各タスクへの割り当ては `test-design.md`。`npm test` で判定できない見た目・計測・人の判断は、`scripts/visual-check.mjs`（拡張後）と既存のCIで確かめる。
 
-### Phase 0 刷新前の実測（数値の確定手順。tasks に進む前に行う）
+### Phase 0 刷新前の実測（**完了**、2026-12-06）
+- 結果は `research.md` の「刷新前の実測」の表と「Phase 0 の結果とオーナー判断の材料」節。要点: Lighthouse（モバイル設定、CI3回の中央値）は性能0.49（0.37〜0.53）・アクセシビリティ0.99・ベストプラクティス1.00・SEO1.00、LCP約53.2秒・TBT515ms（355〜1222）・CLS0。LCPの要素はPROFILEのプロフィール写真で、LCP・転送量（全画面の画像約17.9MB）・TBTの大半はHOMEの外が原因。pa11y は index.html で0件。HOMEのフレームレートは1440・390とも中央値約15fps（先頭で止まっていても約15fps）。
+- 決まったこと: 要件7.1・7.2はオーナー決定A（刷新前の中央値を下回らない。判定はCI3回の中央値）。当初の目標（性能0.8・LCP2.5秒・TBT200ms）への改善は別の仕様（全画面の読み込み改善）で扱い、この仕様では行わない。
+- 決まっていないこと: 7.5（フレームレート）と13.1（静止へ切り替える基準値）。「Performance & Scalability」の「未決: 7.5・13.1」。
+- 以下は、実施した手順の記録として残す（比較元の取り直しや、刷新後の同条件での計測に使う）。
+
 1. 刷新に手を付ける前に、現在の `main` の状態で次を測り、`research.md` の「刷新前の実測」の表に記入する
    - CIの Lighthouse（`index.html`）: 文書だけを変える Pull Request でCIを3回実行し、成果物 `lighthouse-reports` から性能・アクセシビリティ・ベストプラクティス・SEO・LCP・CLS・TBT・HOMEの演出用ファイルの転送量を取って、3回の中央値を使う。あわせて、性能の減点の内訳（LCP の要素、TBT の主な原因のスクリプト）を書き出す（Windows でのローカル実行は完了しないため使わない）
    - `npm run check:a11y` での `index.html` の指摘件数（6.8 の比較元）
    - フレームレート（**Phase 0 ではコードを変えず、開発者ツールで手で測る**）: Chrome の開発者ツールの Performance パネルで記録し、HOMEの先頭から末尾まで一定の速さでスクロールして、Frames の区間からフレームレートの中央値と最も遅い区間を読む。1440×900 は絞りなし、390×844 は端末エミュレーションと CPU 4倍の絞りで測る。各2回ずつ測り、手順と値を `research.md` に残す。`visual-check.mjs` の `--fps` は、tasks の承認後のタスクで作る
    - HOME以外の全画面（PROFILE・ACHIEVEMENTS・WORKS系・STORY系・GOAL系・HOBBY系・CONTACT）を、既存の `npm run visual -- --page <画面> --out <前用フォルダ>` で撮影する（14.3 の比較元。既存の機能だけを使う）。`pages/` の各ページも `--file` で撮る。現行スクリプトの高さは900px固定なので、390px も高さ900で撮った画像を比較元とし、刷新後も同じ条件（`--height` を付けない）で撮って比べる
-2. 提案値と現状を並べてオーナーに示し、確定してもらう。決め方の目安:
-   - 現状が提案値より良い項目（例: CLS）: 提案値のまま確定するか、「現状を下回らない」を条件に足す
-   - 現状が提案値より悪い項目（例: 性能0.5、TBT）: 原因がHOMEの中（演出の canvas・画像）にあるか、外（実行基盤の読み込みなど）にあるかを、Lighthouse の診断で切り分けて示す。HOMEの外が原因で、この仕様の範囲（要件14）では届かない場合は、要件7.1・7.2 の扱い（目標値を変える／範囲を広げる別仕様を作る／警告として受け入れる）をオーナーに決めてもらう
-   - 12.2〜12.4 と 13.1 は実測で変わる性質のものではないため、提案値で確定するかだけを確かめる
-3. 確定した値で、要件担当が `requirements.md` の「未決事項」8を更新する。ここまで終わってから tasks に進む（承認条件）
+2. 提案値と現状を並べてオーナーに示し、確定してもらう（実施済み。7.1・7.2はAに決定、7.5・13.1は返事待ち）
+3. 確定した値で、要件担当が `requirements.md` を更新する（7.1・7.2と未決事項10は改訂済み。7.5・13.1は未決事項8に残る）
 
 ### 純関数の確認（ブラウザのコンソールか一時ページで）
 - `poseAt`: p=0 で恒等姿勢、p を増やすと連続に変わる、p=1 で最後のキーと一致する（1.1・1.2・12.5）
@@ -664,16 +689,41 @@ declare function validatePath(spec: ChapterSpec, viewportsPerChapter: number): P
 
 ### 表示（1440px・390px）
 - 全画面で `npm run visual -- --page <画面>`: 横はみ出しとコンソールエラーがないこと（8.1・8.2）。HOMEは `--steps 12` で確かめる（全体撮影は sticky の舞台が伸びて意味がないため）
-- HOME以外の全画面と `pages/` を Phase 0 の撮影と見比べ、差がないこと（14.1〜14.3）
+- HOME以外の全画面と `pages/` を Phase 0 の撮影と見比べ、差がないこと（14.1〜14.3）。機械で判定できる部分は次の「要件14の自動判定」で `npm test` に入れ、見比べは指紋に表れない見た目（canvas の中身・画像の描画）の補助とする
 - HOMEの `--steps 12`（**確認する画面の大きさは 1440×900 と 390×844**。390 は `--widths 390 --height 844`）: 各位置で見出し・本文・リンクが読めること、文字の下地があること（1.4・6.5）。最初の1枚に「動きを止める」が入っていること（6.4）。`city` の時間帯ダイヤルが、本文が重なっていてもクリックで操作できること
 - Tab キーだけで、HOMEの全リンクと「動きを止める」を順に選べ、フォーカスのリングが見えること（6.4・6.6）
-- `<head>` の1〜117行が `main` と同じであること（`git diff` の対象行が空）、`sitemap.xml`・`robots.txt`・`images/og-image.jpg`・アイコンに差分がないこと（4.1〜4.5）。`--hash profile`・`--hash story`・`--hash contact` で同じ画面が出ること（4.4）
+- `<head>` が基準コミット `43e79ef` と同じであること、`sitemap.xml`・`robots.txt`・`images/og-image.jpg`・アイコンに差分がないこと（4.1〜4.5。判定は次の「要件14の自動判定」の(A)で `npm test` が行う）。`--hash profile`・`--hash story`・`--hash contact` で同じ画面が出ること（4.4）
 - CONTACT画面で、フォームの検証・送信・結果表示が今までどおり動くこと（5.1）
 
+### 要件14の自動判定（基準コミットとの前後比較）
+要件14（HOME以外を変えない）を、人の見比べだけに頼らず `npm test` で判定する。比較元は**基準コミット `43e79ef`**（刷新前の `main`。タスク1.4で記録したもの）に固定する。
+
+**(A) ファイルの不変（git で判定）**
+- テスト（複合）が `git` を子プロセスで呼び、次を判定する。CIの checkout は `fetch-depth: 0`（`.github/workflows/ci.yml` で設定済み）なので、基準コミットは CI でも参照できる。
+  - `git diff --quiet 43e79ef -- pages/` が終了コード0（14.2）
+  - `git diff --quiet 43e79ef -- sitemap.xml robots.txt images/og-image.jpg` と、アイコンのファイルが終了コード0（4.2・4.3・4.5）
+  - `index.html` の `<head>`（`<head>` から `</head>` まで）と、HOME以外の各 `<main data-screen-label="…">` の本文を、`git show 43e79ef:index.html` と作業ツリーの両方から切り出して SHA-256 で比べ、一致する（4.1・14.1）。行番号ではなく要素の境目で切り出すので、HOMEの `<main>` の行数が変わっても比べられる。ヘッダー・フッター・モバイルメニューも同じ方法で比べる（14.4）
+- 基準コミットが取れないとき（浅い clone など）は、テストを失敗させる（黙って飛ばさない）。メッセージで `fetch-depth: 0` が要ることを示す。
+
+**(B) 画面の指紋（位置と計算後スタイル）**
+- HOME以外の各画面（PROFILE・ACHIEVEMENTS・WORKS系・STORY系・GOAL系・HOBBY系・CONTACT。ナビから辿れないサブ画面を含む）を 1440×900 と 390×844 で開き、主要要素の「指紋」を JSON にする。
+  - 主要要素: ヘッダー・ナビ・フッター、各画面の `<main>` の直下のブロック、見出し（`h1`〜`h3`）、リンクとボタン、画像、カスタム要素（`journey-scene`・`flow-cycle`・`dream-city` など）の箱。要素は「`<main>` の `data-screen-label` ＋ 文書内の順番」で同定する。
+  - 記録する値: `getBoundingClientRect()` の `x`・`y`・`width`・`height`（スクロール位置0、整数に丸める）と、`getComputedStyle` の `display`・`position`・`color`・`background-color`・`font-family`・`font-size`・`font-weight`・`line-height`・`border-radius`・`box-shadow`・`opacity`・`transform`・`z-index`、それに文書全体の `scrollHeight`。
+  - 出現演出（`homeReveal()`）の途中の値を拾わないよう、画面を開いた後、出現演出の終わり（`transitionend` か一定時間）を待ってから取る。動き続ける canvas の中身は対象外（箱の寸法だけを取る）。
+- 指紋の取得処理は1か所（`tests/helpers/screen-fingerprint.mjs`）に置き、基準の生成と比較の両方で同じ処理を使う。
+- **基準の指紋は、タスク3.1（最初のコード変更）より前に、基準コミット `43e79ef` の状態で取る**。生成用のスクリプト `scripts/capture-screen-fingerprint.mjs` で `tests/fixtures/design-refresh/screens-fingerprint.json` に書き出し、コミットする。以後は作り直さない（作り直すと前後比較にならない。作り直しが要るときは、基準コミットを checkout した作業ツリーで取り直し、理由を `research.md` に残す）。
+- 比較のテスト（複合）は、作業ツリーの状態で同じ処理を走らせ、基準の JSON と要素ごとに比べる。位置と寸法は ±1px の許容、計算後スタイルは完全一致。差があれば、画面・幅・要素・項目・前後の値を一覧で出して失敗させる（14.1・14.3・14.4）。
+- **`pages/` の扱い**: `pages/` はファイルの不変（A）で判定し、指紋は補助とする。指紋を取るのは、HOMEの iframe から読み込まれる `pages/japan-glow.html` を除く3ページ（`hobby-castles`・`hobby-travel`・`mobility-3d`）を直接開いたときのエラーと横はみ出しだけ（T-14.2-1）。
+- **既知の除外（理由つき。テストの中に除外リストとして書く）**:
+  - `pages/mobility-3d.html`: 刷新前から `load` が終わらない（pa11y も「Navigation timeout」で失敗。`research.md`）。このページは `load` を待たない。`tests/helpers/browser.mjs` の `open()` に `waitUntil` の指定（既定は今と同じ `"load"`）を足し、`"domcontentloaded"` で開いた後、`<canvas>` など主要要素が現れるのを上限付き（例: 10秒）で待ってから取る。`load` が終わらないこと自体は、刷新前からの状態として失敗にしない。
+  - `pages/hobby-travel.html`: テストの外部通信遮断で `flagcdn` の国旗画像が読めず、コンソールエラーが出る。これは刷新前から同じなので、`flagcdn` に由来するエラーだけを既知として除外する（他のエラーは失敗にする）。国旗画像の箱は寸法だけを比べる。
+- テストの割り当て（どのタスクで書くか）は `test-design.md` の改訂で決める（テスト設計担当）。T-14.1-3・T-14.2-2・T-14.3-1 のうち、上記で機械判定できる部分は手動から自動へ移す。
+
 ### 性能
-- CIの Lighthouse を3回実行し、中央値で 7.1・7.2 を判定する。基準に届かなければ、警告として報告する（既存のルール）
+- CIの Lighthouse（モバイル設定）を3回実行し、3回の中央値で判定する（7.1・7.2）。合格の条件: 性能が0.49以上、アクセシビリティ・ベストプラクティス・SEOが各0.8以上、LCPが約53.2秒以下、TBTが515ms以下、CLSが0のまま。取り方は Phase 0 と同じ（CI成果物 `lighthouse-reports`）で、刷新後の `index.html` を含む Pull Request の実行で測り、実行番号と3回の値を `research.md` に残す。満たさない項目は、HOMEの刷新が原因か（演出の追加前の Phase 1 の計測と比べて切り分ける）を添えて報告する
+- タスク10.2の診断: 合否にかかわらず、刷新後の Lighthouse の JSON で `home-cinema.js` の読み込みと HomeCinema の mount が TTI より前に入っていないか、長いタスクになっていないかを確かめ、結果を `research.md` に残す（「Performance & Scalability」の「計測区間のリスク」。Lighthouse はデータ節約も動きを減らす設定も模擬しないため、CIでは必ず演出ありの経路が測られる）
 - HOMEの演出用ファイルの転送量の合計（新規は `js/home-cinema.js` だけ）と、新しい画像がないことを確かめる（7.4・7.6）
-- `--fps` で、1440×900 は中央値60前後、390×844（`--height 844 --cpu-throttle 4`）は中央値30以上（7.5）。Phase 0 の手計測と同じ条件（端末エミュレーションと CPU 4倍）で比べる
+- フレームレート（7.5）と低fpsの切替（13.1）の合否の基準は**未決**。測り方だけを決めておく: `--fps` で 1440×900 と 390×844（`--height 844 --cpu-throttle 4`）の中央値と下位5%を取り、Phase 0 の値（中央値約15fps）と、描画負荷の切り分け（「Performance & Scalability」）の値と並べる。基準が決まったら、この項目に合否の条件を書き足す
 
 ## Security Considerations
 - 新しい外部スクリプトはない。`js/home-cinema.js` は同一オリジンで、動的な `<script>` の `src` は固定の相対パスだけ（利用者の入力を使わない）。
@@ -681,9 +731,21 @@ declare function validatePath(spec: ChapterSpec, viewportsPerChapter: number): P
 - `sessionStorage` に保存するのは真偽値2つだけ（個人情報なし）。
 
 ## Performance & Scalability
-- 目標: 要件7.1・7.2・7.5（提案値は Phase 0 の後に確定）。転送量は新規の `js/home-cinema.js` だけ（目安20KB未満）。
-- 方針: 演出のスクリプトは、演出可のとき、ページの `load` の後のアイドル時間に読み込む。最初の見出しとナビの表示を待たせず、LCP・TBT の計測区間に重い処理を入れない（7.2・7.3）。動かすのは `transform` だけで、canvas は静止画を1回描くだけ。画素の上限は HomeCinema のとおり。`will-change` は画面に入っている章だけ。カスタム要素は今のとおり、画面外では描画を止める。
-- **既知のリスク（承認条件）**: 現状の性能スコアは0.5（2026-12-02 の CI）。HOMEの見出しは React 実行基盤（unpkg から読み込む）の描画を待って表示されるため、LCP と TBT の大半はHOMEの外にある見込みが高く、この仕様の範囲（HOMEだけ）の変更では0.8に届かない可能性が高い。Phase 0 で切り分け、オーナーが要件7.1・7.2 の扱いを決めるまで tasks に進まない。
+- **目標（要件7.1・7.2、オーナー決定A、2026-12-06）**: HOMEの刷新を原因とする悪化を出さない。CIの Lighthouse（モバイル設定）3回の中央値で、性能0.49以上（刷新前は0.37〜0.53で揺れるため1回では判定しない）、アクセシビリティ・ベストプラクティス・SEO各0.8以上、LCP約53.2秒以下・TBT515ms以下・CLS0のまま。当初の目標（性能0.8・LCP2.5秒・TBT200ms）への改善は、HOMEの外（全画面の画像約17.9MB、React と GSAP の読み込み、テンプレート組み立て）を直す別の仕様で扱う。この仕様では `lighthouserc.json` の閾値を変えない（Out of Boundary）。
+- 転送量は新規の `js/home-cinema.js` だけ（目安20KB未満。7.4）。
+- 方針（悪化させないための構造）: 演出のスクリプトは、演出可のとき、ページの `load` の後のアイドル時間に読み込む。これで LCP（最初の描画の段階）への影響は避けられる見込みだが、TBT については計測区間の外に出せるとは**言い切れない**（次の「計測区間のリスク」）。HOMEの見出しは `riseIn` と `homeReveal` を外して最初から不透明にする（LCP を遅らせない）。舞台の寸法はCSSで先に決め、演出の開始でレイアウトを動かさない（CLS 0 を保つ）。動かすのは `transform` だけで、canvas は静止画を1回描くだけ。画素の上限は HomeCinema のとおり。`will-change` は画面に入っている章だけ。カスタム要素は今のとおり、画面外では描画を止める。
+- **計測区間のリスク（7.2）**: Lighthouse の TBT は FCP から TTI までの長いタスクの合計で、TTI は「5秒間、長いタスクとネットワークの静けさが続いた時点」なので、`load` の後に来うる（刷新前は LCP が約53.2秒で、TTI も `load` より後になっている可能性が高い）。また Lighthouse はデータ節約（`saveData`）も「動きを減らす」設定も模擬しないので、CIの実行では HomeMotionGate は「理由なし」と判定し、`load` 後のアイドルで `js/home-cinema.js` を読み込み、`HomeCinema.mount` が章ごとのトリガーを作る。この読み込み・解析・トリガー作成（`ScrollTrigger.refresh` を含む）が TTI より前に入ると、TBT に加算され、TTI 自体も後ろへずれうる。`requestIdleCallback` は「アイドルの瞬間」を待つだけで、TTI の後を保証しない。
+  - 抑え方（設計の範囲）: mount の処理を章ごとに分けて長いタスク（50ms超）を作らない、`will-change` を画面に入った章だけにする、`refresh` は mount の最後に1回だけにする。
+  - 確かめ方: タスク10.2の診断で、刷新後の Lighthouse の成果物（`lighthouse-reports` の JSON）から、`mainthread-work-breakdown` / `bootup-time` に `home-cinema.js` が出ているか、長いタスク（`long-tasks`）に HomeCinema の mount が入っているか、TTI と `home-cinema.js` の読み込み時刻の前後関係を読む。入っていて TBT が刷新前の中央値（515ms）を超えた場合は、Phase 1 の計測（HomeCinema なし）との差を原因として報告する。
+- **Phase 1 の計測（tasks に足す前提）**: 切り分けの比較元にする「Phase 1（静止表示のHOME、HomeCinema なし）」の Lighthouse 計測は、現行の `tasks.md` にはない。タスク4（静止表示のHOMEの完成）の後、タスク5（HomeMotionGate）に入る前に、CIの Lighthouse を3回実行して中央値を `research.md` に残すタスクを足す前提で書く（`tasks.md` の改訂はタスク担当が行う）。
+- 残るリスク: 刷新前の性能スコアは0.37〜0.53で揺れており、中央値0.49の境目付近で偶然下回ることがある。下回ったときは、上記の Phase 1 の計測と比べて、HOMEの刷新が原因かを切り分けて報告する。
+
+### 未決: 7.5（フレームレート）・13.1（静止へ切り替える基準値）
+- **問題**: Phase 0 の実測で、現行HOMEは 1440・390 とも中央値約15fps（下位5%は約5〜7.5fps）で、HOMEの先頭で何も操作していなくても約15fps だった（`research.md`）。要件13.1の提案値「毎秒20コマ未満が2秒以上続いたら静止」をこのまま FrameGuard に入れると、同じ程度の描画負荷が残る端末では、**演出の開始直後（mount 後1秒の猶予が過ぎた時点）に `low-fps` が発動し、カメラ演出がほとんど誰にも見えない**。`low-fps` は同じ訪問の間は消えないため、再開もできない。7.5 の提案値（PC60・スマホ30）も現状から大きく離れている。
+- **見立て**: 現行の約15fps は、カメラ演出がない状態での値で、スクロールと無関係に常時動く描画（`particle-field` の常時回転、`dream-city` の自動再生とパン、`japan-glow` の iframe の無限アニメ。HOMEの `journey-scene` は `animate` 属性がなく静止画なので候補から外す）が原因の候補。この設計の既定案(a)ではHOMEのこれらを `still` と iframe の一時停止で止めるので、静止表示のHOME（Phase 1）では描画負荷が下がる見込みがある。ただし、計測環境（画面の拡大率1.875、開発者ツールなし・CPUの絞りなし）の影響もあり、裏付けはない。
+- **案（提案。オーナーの返事待ち）**: **描画負荷の切り分けを実装の最初のタスクにする**。`visual-check.mjs` の `--fps` を先に作り、次の順で中央値と下位5%を測って `research.md` に残す。(1) 刷新前のHOME (2) HOMEの常時動く描画を1つずつ止めた状態（`particle-field`・`dream-city`・`japan-glow` の iframe。開発者ツールなどでの一時的な計測で、コミットしない） (3) Phase 1 の静止表示のHOME。この結果を見て、オーナーが 7.5 の基準（例: 60/30fpsを目標として未達は警告／「刷新前を下回らない」を必須にする）と 13.1 の基準値（閾値と継続時間）を決める。HomeCinema（Phase 2）のうち FrameGuard の閾値に関わる部分は、決まるまで確定させない。
+  - この案を採るには、承認済みの `tasks.md` の順番の見直し（切り分けのタスクを先頭に置く）が要る。タスク担当の改訂とオーナーの承認を経る。
+- 設計の側で決めておくこと: FrameGuard の閾値と継続時間は `home-cinema.js` の先頭の定数1か所に置き、基準値が決まったらそこだけを差し替える。基準値が決まらないまま Phase 2 を出すことはしない（Phase 1 の静止表示のHOMEで止めておける。「Migration Strategy」）。
 
 ## Migration Strategy
 ```mermaid
@@ -692,20 +754,22 @@ graph LR
     P1 --> P2[Phase2 HomeCinemaでカメラ演出]
     P2 --> P3[Phase3 検証とDESIGN md 台帳 visual-effects改訂]
 ```
-- Phase 0 は tasks の前に行う（承認条件）。リポジトリのコードは一切変えず、既存のCI・既存のスクリプト・開発者ツールで測るだけ。`visual-check.mjs` のオプション追加は、tasks の承認後の最初のタスクにする。
+- Phase 0 は完了した（2026-12-06）。リポジトリのコードは変えず、既存のCI・既存のスクリプト・ブラウザ内の計測で測った。`visual-check.mjs` のオプション追加は、tasks の承認後の最初のタスクにする。7.5・13.1が未決の間は、その直後に描画負荷の切り分け（「Performance & Scalability」の案）を置くことを提案する。
+- 7.5・13.1の基準値が決まるまでは、Phase 2（カメラ演出）を本番に出さない。Phase 1 の静止表示のHOMEなら、FrameGuard の基準値に依存せずに要件を満たせる。
 - Phase 1 の時点で、HOMEは静止表示として完成している（HomeCinema を読み込まなくても、静止側の要件を満たす）。Phase 2 の後に問題が出たら、HomeMotionGate の読み込み（`startHomeCinema`）を止めるだけで Phase 1 の状態に戻せる。
 - `DESIGN.md` と `visual-effects` の改訂は、実装と同じ Pull Request に入れる（11.1・11.3）。
 
 ## オーナー決定（2026-12-06）
-- 確認事項1〜9は既定の提案どおりで承認。
+- 確認事項1〜9は既定の提案どおりで承認。確認事項10（2026-12-06に追加、テスト用の読み取り口）は「既定: 許可」で確認待ち。
 - 確認事項3: スクロールと無関係に動く表示は、HOMEの演出中も止める（A）。
-- 確認事項1: Phase 0 の実測で原因を切り分け、その結果をオーナーに見せて7.1・7.2の目標を決める。**決まるまで、性能目標に関わるタスクは確定させない**（tasks.md では「保留」と明記する）。
+- **確認事項1（決定済み、2026-12-06）**: Phase 0 の結果を見て、要件7.1・7.2は**選択肢A「刷新前の中央値を下回らない」**（性能0.49以上、LCP約53.2秒・TBT515ms・CLS0より悪化させない。判定はCI3回の中央値）に決定。要件は改訂済み（未決事項10）。当初の目標への改善は別の仕様（全画面の読み込み改善）で扱う。
+- **確認事項2（一部決定）**: 7.2 は上記Aで決定済み。7.4・12.2〜12.4 は提案値を暫定の目標とする。**7.5 と 13.1 は未決**（オーナーの返事待ち。現行HOMEが約15fpsのため13.1の提案値が演出の開始前に発動する問題。「Performance & Scalability」の「未決: 7.5・13.1」）。決まるまで、この2つに関わるタスクは確定させない。
 
 ## オーナー確認事項（既定の提案つき）
 | # | 論点 | 既定の提案 | 関わる要件 |
 |---|---|---|---|
-| 1 | Phase 0 の結果を受けた要件7.1・7.2 の扱い（**承認条件**） | 実測で原因を切り分けてから決める。HOMEの外が原因なら、目標値の見直しか別仕様の作成のどちらかを選ぶ | 7.1, 7.2 |
-| 2 | 提案値（7.2・7.4・7.5・12.2〜12.4・13.1）の確定 | Phase 0 の実測と並べて確定する | 未決事項8 |
+| 1 | Phase 0 の結果を受けた要件7.1・7.2 の扱い | **決定済み（2026-12-06）: A「刷新前の中央値を下回らない」**。判定はCI3回の中央値。改善は別の仕様 | 7.1, 7.2 |
+| 2 | 提案値（7.4・7.5・12.2〜12.4・13.1）の確定 | 7.4・12.2〜12.4 は提案値を暫定の目標。**7.5・13.1 は未決**（描画負荷の切り分けを最初のタスクにし、その結果で決める案） | 未決事項8 |
 | 3 | スクロールと無関係に動く表示（点群の回転、夢の街の時間の自動再生、日本地図の波紋）をHOMEで演出中にも止めるか。12.6 の「先回りしない」の対象をカメラだけと解釈して動かす案もある | (a) 止める。カメラは `scrub` だけに一本化する（2.2 の条件に当たらなくなる） | 2.2, 12.6 |
 | 4 | 「動きを止める」の扱い: 押し直すと再開する切替式にするか。理由が他にあって最初から静止のときは隠すか。「同じ訪問」はタブを閉じるまで（再読み込みを含む）でよいか | 切替式、隠す、タブを閉じるまで | 6.3, 6.4 |
 | 5 | 日本地図の iframe を、`pages/` を変えずに親から一時停止する方式でよいか（`file://` では効かない場合がある） | 親から一時停止する | 14.2, 6.1 |
@@ -713,5 +777,6 @@ graph LR
 | 7 | クリームと濃紺の入れ替わりは、章の境目を普通にスクロールで通り過ぎるときだけ起きる。これは 12.2 の「切り替わる表示」に当たらないと解釈してよいか | 当たらない | 12.2 |
 | 8 | データ節約時に読み込まない「演出用のファイル」を、今回足すもの（`js/home-cinema.js`）に限ってよいか | 限る。既存の演出スクリプトと夢の街の画像は今どおり | 13.2 |
 | 9 | 舞台を既存の素材だけで作ってよいか（新しい自作イラストを作る場合は、素材台帳への記載が要る） | 既存の素材だけ | 9.x, 7.4 |
+| 10 | 単体テストのために、`window.HomeCinema` から `poseAt`・`validatePath`・`chapters`（凍結した道筋の表）を読み取り専用で公開してよいか。利用者の画面には何も出ず、振る舞いも変わらない | **既定: 許可**（確認待ち。許可されない場合は、単体テストを複合テスト経由の確認に置き換える必要があり、`test-design.md` の改訂が要る） | 1.1, 1.2, 12.3〜12.5 |
 
 - 要確認（オーナーではなくメインが一次情報で確かめる）: GSAP 3.12.5 のライセンス名と、無料で Web 公開に使えること（素材台帳の記入）。
